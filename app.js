@@ -1,0 +1,390 @@
+'use strict';
+/* ===== Estado ===== */
+const KEY = 'minhaVida.v1';
+const DEF = {
+  cards: [], expenses: [], incomes: [], saved: [],
+  cats: ['Estudos','Medicamentos','Restaurante','Vestuário','Lazer','Mercado','Moradia','Transporte','Contas e boletos','Presentes','Saúde','Beleza','Assinaturas','Outros'],
+  saveGoal: 0, giftBudgetYear: 0,
+  wishes: [], trips: [], bdays: [], diary: {}, grat: {},
+  workouts: [], meals: [], customFoods: [], weights: [], research: [],
+  profile: { sex: 'F', age: 0, height: 0, goalKg: 0, goalDate: '' }, remindedOn: ''
+};
+let S;
+try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = JSON.parse(JSON.stringify(DEF)); }
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const ui = { health: 'treino', page: 'home', day: null };
+
+/* ===== Utilidades ===== */
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const num = v => { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? parseFloat(v) || 0 : n; };
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const mkey = d => d.slice(0, 7);
+const brDate = d => d ? d.split('-').reverse().join('/') : '';
+const monthName = k => { const [y, m] = k.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][m - 1] + '/' + y.slice(2); };
+const sum = a => a.reduce((x, y) => x + y, 0);
+const lastMonths = n => { const r = [], d = new Date(); d.setDate(1); for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); r.push(`${x.getFullYear()}-${pad(x.getMonth() + 1)}`); } return r; };
+const monthsUntil = ds => { const d = new Date(ds + 'T00:00'), n = new Date(); return Math.max(1, (d.getFullYear() - n.getFullYear()) * 12 + d.getMonth() - n.getMonth()); };
+
+/* ===== Cálculos de dinheiro ===== */
+function invIdx(card, date, k) { const [y, m, d] = date.split('-').map(Number); let i = y * 12 + (m - 1); if (d > card.close) i++; return i + k; }
+function invoices(card) {
+  const map = {};
+  S.expenses.filter(e => e.method === 'Cartão' && e.card === card.id).forEach(e => {
+    const n = e.inst || 1;
+    for (let k = 0; k < n; k++) { const i = invIdx(card, e.date, k); map[i] = (map[i] || 0) + e.value / n; }
+  });
+  return map;
+}
+function invLabel(card, i) {
+  const y = Math.floor(i / 12), m = i % 12; let dm = m, dy = y;
+  if (card.due <= card.close) { dm++; if (dm > 11) { dm = 0; dy++; } }
+  return `fecha dia ${card.close}, vence ${pad(card.due)}/${pad(dm + 1)}/${dy}`;
+}
+function monthTotals(k) {
+  return { out: sum(S.expenses.filter(e => mkey(e.date) === k).map(e => e.value)), inc: sum(S.incomes.filter(e => mkey(e.date) === k).map(e => e.value)) };
+}
+function avgByCat(n = 3) {
+  const ms = lastMonths(n), r = {};
+  S.expenses.filter(e => ms.includes(mkey(e.date))).forEach(e => r[e.cat] = (r[e.cat] || 0) + e.value / n);
+  return r;
+}
+const avgIncome = (n = 3) => sum(lastMonths(n).map(k => monthTotals(k).inc)) / n;
+const avgExpense = (n = 3) => sum(lastMonths(n).map(k => monthTotals(k).out)) / n;
+const totalSaved = () => sum(S.saved.map(s => s.value));
+const tripSavedTotal = t => sum(S.saved.filter(s => s.trip === t.id).map(s => s.value));
+
+/* ===== Saúde ===== */
+const MET = { 'Musculação leve': 3.5, 'Musculação moderada': 5, 'Musculação intensa': 6, 'Esteira / caminhada': 4.3, 'Corrida': 9, 'Bicicleta / spinning': 7, 'Elíptico': 5, 'HIIT': 8.5, 'Natação': 7, 'Outro cardio': 5 };
+const FOODS = { 'Arroz branco (4 col. sopa)': 160, 'Feijão (1 concha)': 100, 'Frango grelhado (100g)': 165, 'Carne bovina (100g)': 220, 'Ovo cozido (1)': 78, 'Ovo mexido (2)': 180, 'Pão francês (1)': 150, 'Pão de forma (2 fatias)': 130, 'Queijo (2 fatias)': 110, 'Presunto (2 fatias)': 50, 'Leite (1 copo)': 120, 'Iogurte natural (1)': 90, 'Café com açúcar': 30, 'Banana (1)': 90, 'Maçã (1)': 70, 'Mamão (1 fatia)': 45, 'Laranja (1)': 60, 'Salada (1 prato)': 40, 'Batata cozida (100g)': 85, 'Macarrão (1 prato)': 280, 'Pizza (1 fatia)': 285, 'Hambúrguer (1)': 450, 'Batata frita (porção)': 380, 'Refrigerante (lata)': 140, 'Suco natural (1 copo)': 110, 'Chocolate (30g)': 160, 'Bolo (1 fatia)': 300, 'Tapioca (1)': 170, 'Whey (1 dose)': 120, 'Castanhas (30g)': 190, 'Pasta de amendoim (1 col.)': 95, 'Aveia (2 col. sopa)': 70, 'Peixe grelhado (100g)': 130, 'Cerveja (lata)': 140, 'Vinho (taça)': 120 };
+const allFoods = () => Object.assign({}, FOODS, Object.fromEntries(S.customFoods.map(f => [f.name, f.kcal])));
+const curWeight = () => S.weights.length ? S.weights[S.weights.length - 1].kg : 0;
+function bmr() { const p = S.profile, w = curWeight(); if (!p.age || !p.height || !w) return 0; return 10 * w + 6.25 * p.height - 5 * p.age + (p.sex === 'M' ? 5 : -161); }
+const workoutKcal = w => Math.round((MET[w.type] || 5) * (curWeight() || 70) * (w.min / 60));
+
+/* ===== Gráficos SVG ===== */
+function barChart() {
+  const ms = lastMonths(6), data = ms.map(k => monthTotals(k)), mx = Math.max(1, ...data.flatMap(d => [d.inc, d.out]));
+  let s = '<svg viewBox="0 0 320 170">';
+  data.forEach((d, i) => {
+    const x = 10 + i * 51, h1 = d.inc / mx * 120, h2 = d.out / mx * 120;
+    s += `<rect x="${x}" y="${130 - h1}" width="20" height="${h1}" fill="#2f9e44" rx="3"/><rect x="${x + 22}" y="${130 - h2}" width="20" height="${h2}" fill="#d6336c" rx="3"/><text x="${x + 21}" y="148" font-size="10" text-anchor="middle" fill="#868e96">${monthName(ms[i])}</text>`;
+  });
+  return s + '</svg><div class="sm"><span class="ok">■</span> entrou &nbsp; <span style="color:#d6336c">■</span> saiu</div>';
+}
+const COLORS = ['#d6336c', '#f783ac', '#9c36b5', '#4263eb', '#1c7ed6', '#0ca678', '#74b816', '#f59f00', '#e8590c', '#868e96', '#c2255c', '#5f3dc4', '#0b7285', '#a61e4d'];
+function pie(items) {
+  const tot = sum(items.map(i => i[1])); if (!tot) return '<p class="sm">Sem gastos neste mês ainda.</p>';
+  let a = -Math.PI / 2, s = '<svg viewBox="-110 -110 220 220" width="220">';
+  items.forEach((it, i) => {
+    const f = it[1] / tot, b = a + f * 2 * Math.PI, big = f > 0.5 ? 1 : 0;
+    if (f >= 0.999) s += `<circle r="100" fill="${COLORS[i % 14]}"/>`;
+    else s += `<path d="M0 0 L${100 * Math.cos(a)} ${100 * Math.sin(a)} A100 100 0 ${big} 1 ${100 * Math.cos(b)} ${100 * Math.sin(b)}Z" fill="${COLORS[i % 14]}"/>`;
+    a = b;
+  });
+  s += '<circle r="52" fill="#fff"/></svg>';
+  return s + items.map((it, i) => `<div class="row"><span><span style="color:${COLORS[i % 14]}">●</span> ${esc(it[0])}</span><span>${money(it[1])} <span class="sm">${Math.round(it[1] / tot * 100)}%</span></span></div>`).join('');
+}
+function lineChart(pts, goal) {
+  if (pts.length < 2) return '<p class="sm">Registre pelo menos 2 pesagens pra ver o gráfico.</p>';
+  const ys = pts.map(p => p.y).concat(goal ? [goal] : []), mn = Math.min(...ys) - 1, mx = Math.max(...ys) + 1;
+  const X = i => 15 + i / (pts.length - 1) * 290, Y = y => 130 - (y - mn) / (mx - mn) * 115;
+  let s = '<svg viewBox="0 0 320 150">';
+  if (goal) s += `<line x1="10" x2="310" y1="${Y(goal)}" y2="${Y(goal)}" stroke="#2f9e44" stroke-dasharray="4"/><text x="12" y="${Y(goal) - 3}" font-size="10" fill="#2f9e44">meta ${goal}kg</text>`;
+  s += `<polyline fill="none" stroke="#d6336c" stroke-width="2.5" points="${pts.map((p, i) => X(i) + ',' + Y(p.y)).join(' ')}"/>`;
+  pts.forEach((p, i) => s += `<circle cx="${X(i)}" cy="${Y(p.y)}" r="3" fill="#d6336c"/>`);
+  return s + `<text x="12" y="146" font-size="10" fill="#868e96">${brDate(pts[0].x)}</text><text x="308" y="146" font-size="10" text-anchor="end" fill="#868e96">${brDate(pts[pts.length - 1].x)}</text></svg>`;
+}
+
+/* ===== Páginas ===== */
+const NAV = [['home', '🏠', 'Início'], ['gastos', '💸', 'Gastos'], ['desejos', '🛍️', 'Desejos'], ['saude', '💪', 'Saúde'], ['diario', '📔', 'Diário'], ['mais', '☰', 'Mais']];
+const TITLES = { home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
+
+function pageHome() {
+  const t = today(), k = mkey(t), mt = monthTotals(k);
+  let h = '';
+  if (!(S.grat[t] || []).some(x => x)) h += `<div class="banner">🌸 Você ainda não escreveu sua gratidão de hoje. <a href="#diario">Escrever agora</a></div>`;
+  upcomingBdays(30).forEach(b => h += `<div class="banner">🎂 ${esc(b.name)} faz aniversário ${b.days === 0 ? 'HOJE' : 'em ' + b.days + ' dia(s)'}. <a href="#aniversarios">Planejar presente</a></div>`);
+  h += `<div class="card"><h2>${monthName(k)}</h2><div class="grid"><div><div class="sm">Entrou</div><div class="big ok">${money(mt.inc)}</div></div><div><div class="sm">Saiu</div><div class="big bad">${money(mt.out)}</div></div></div><div class="sm" style="margin-top:6px">Saldo do mês: <b>${money(mt.inc - mt.out)}</b></div></div>`;
+  h += `<div class="card"><h2>💳 Faturas previstas</h2>`;
+  if (!S.cards.length) h += `<p class="sm">Cadastre seus cartões em Mais → Configurações.</p>`;
+  S.cards.forEach(c => {
+    const inv = invoices(c), cur = invIdx(c, t, 0);
+    [cur, cur + 1].forEach((i, n) => h += `<div class="row"><span>${esc(c.name)} <span class="sm">${n ? 'próxima' : 'atual'} · ${invLabel(c, i)}</span></span><b>${money(inv[i] || 0)}</b></div>`);
+  });
+  h += '</div>';
+  if (S.saveGoal) { const p = Math.min(100, totalSaved() / S.saveGoal * 100); const mSaved = sum(S.saved.filter(s => mkey(s.date) === k).map(s => s.value)); h += `<div class="card"><h2>🐷 Poupança do mês</h2><div class="bar"><i style="width:${Math.min(100, mSaved / S.saveGoal * 100)}%"></i></div><div class="sm">Guardado este mês: ${money(mSaved)} de ${money(S.saveGoal)} · <a href="#poupanca">guardar</a></div></div>`; }
+  const w = curWeight(), p = S.profile;
+  if (w) h += `<div class="card"><h2>⚖️ Peso</h2><b>${w} kg</b>${p.goalKg ? ` · meta ${p.goalKg} kg` : ''} <a href="#saude">ver</a></div>`;
+  h += `<div class="card"><h2>🔥 Hoje</h2>${dayCalories(t)}</div>`;
+  return h;
+}
+function dayCalories(d) {
+  const eaten = sum(S.meals.filter(m => m.date === d).map(m => m.kcal)), burned = sum(S.workouts.filter(w => w.date === d).map(workoutKcal)), b = Math.round(bmr());
+  return `<div class="grid"><div><div class="sm">Comi</div><b>${Math.round(eaten)} kcal</b></div><div><div class="sm">Treino (aprox.)</div><b>${burned} kcal</b></div></div>` +
+    (b ? `<div class="sm" style="margin-top:6px">Gasto basal estimado: ${b} kcal · saldo do dia: <b class="${eaten - burned - b > 0 ? 'bad' : 'ok'}">${Math.round(eaten - burned - b)} kcal</b></div>` : `<div class="sm">Preencha idade, altura e peso em Saúde pra ver o saldo.</div>`);
+}
+
+function pageGastos() {
+  const opts = (a, v) => a.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const cardOpts = S.cards.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  let h = `<div class="card"><h2>Lançar gasto</h2><form data-form="expense">
+    <input name="value" inputmode="decimal" placeholder="Valor (R$)" required>
+    <input name="where" placeholder="Onde gastou?" required>
+    <select name="cat">${opts(S.cats)}</select>
+    <select name="method" id="method">${opts(['Cartão', 'Pix', 'Boleto', 'Dinheiro', 'Débito'])}</select>
+    <div id="cardbox"><select name="card">${cardOpts || '<option value="">(cadastre um cartão em Configurações)</option>'}</select><input name="inst" type="number" min="1" max="36" value="1" placeholder="Parcelas"></div>
+    <input name="date" type="date" value="${today()}">
+    <button>Salvar gasto</button></form></div>`;
+  h += `<div class="card"><h2>Lançar receita</h2><form data-form="income"><input name="value" inputmode="decimal" placeholder="Valor (R$)" required><input name="desc" placeholder="O que entrou? (salário, extra...)" required><input name="date" type="date" value="${today()}"><button class="alt">Salvar receita</button></form></div>`;
+  const items = [...S.expenses.map(e => ({ ...e, t: 'e' })), ...S.incomes.map(e => ({ ...e, t: 'i' }))].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
+  h += `<div class="card"><h2>Últimos lançamentos</h2>${items.map(e => e.t === 'e'
+    ? `<div class="row"><span>${esc(e.where)}<br><span class="sm">${brDate(e.date)} · ${esc(e.cat)} · ${esc(e.method)}${e.method === 'Cartão' ? ' ' + esc((S.cards.find(c => c.id === e.card) || {}).name || '') + (e.inst > 1 ? ' ' + e.inst + 'x' : '') : ''}</span></span><span class="bad">-${money(e.value)} <button class="del" data-act="delE" data-id="${e.id}">✕</button></span></div>`
+    : `<div class="row"><span>${esc(e.desc)}<br><span class="sm">${brDate(e.date)} · receita</span></span><span class="ok">+${money(e.value)} <button class="del" data-act="delI" data-id="${e.id}">✕</button></span></div>`).join('') || '<p class="sm">Nada lançado ainda.</p>'}</div>`;
+  return h;
+}
+
+function pageGraficos() {
+  const k = mkey(today()), by = {};
+  S.expenses.filter(e => mkey(e.date) === k).forEach(e => by[e.cat] = (by[e.cat] || 0) + e.value);
+  const items = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  return `<div class="card"><h2>Entradas x saídas (6 meses)</h2>${barChart()}</div><div class="card"><h2>Gastos por categoria em ${monthName(k)}</h2>${pie(items)}</div>`;
+}
+
+function pagePoupanca() {
+  const k = mkey(today()), m = sum(S.saved.filter(s => mkey(s.date) === k).map(s => s.value));
+  return `<div class="card"><h2>Meta mensal: ${money(S.saveGoal)}</h2><div class="bar"><i style="width:${S.saveGoal ? Math.min(100, m / S.saveGoal * 100) : 0}%"></i></div><div class="sm">Guardado este mês: ${money(m)} · total guardado: ${money(totalSaved())}</div>
+    <h3>Guardar dinheiro</h3><form data-form="saved"><input name="value" inputmode="decimal" placeholder="Valor (R$)" required>
+    <select name="trip"><option value="">Poupança geral</option>${S.trips.map(t => `<option value="${t.id}">Viagem: ${esc(t.name)}</option>`).join('')}</select><button>Guardar</button></form></div>
+    <div class="card"><h2>Histórico</h2>${S.saved.slice().reverse().slice(0, 20).map(s => `<div class="row"><span>${brDate(s.date)} ${s.trip ? '· viagem' : ''}</span><b>${money(s.value)} <button class="del" data-act="delS" data-id="${s.id}">✕</button></b></div>`).join('') || '<p class="sm">Nada guardado ainda.</p>'}</div>`;
+}
+
+const QUESTIONS = ['Eu preciso disso ou eu quero isso?', 'Já tenho algo parecido que resolve?', 'Quantas vezes por semana eu vou usar?', 'Como eu estou me sentindo agora (triste, ansiosa, comemorando)?', 'Daqui a 30 dias eu vou lembrar dessa compra?', 'Esse valor faria falta em quê (conta, viagem, meta)?', 'Eu aguento esperar 7 dias e, se ainda quiser, compro?'];
+function researchFor(name) {
+  const n = name.toLowerCase();
+  return S.research.filter(r => r.for && (n.includes(r.for.toLowerCase()) || r.for.toLowerCase().includes(n)));
+}
+function researchHtml(name) {
+  return researchFor(name).map(r => `<div class="card" style="background:#fff0f6"><b>🔎 ${esc(r.title || r.for)}</b> <span class="sm">${esc(r.date || '')}</span>${(r.options || []).map(o => `<div class="row"><span>${esc(o.store || '')}<br><span class="sm">${esc(o.note || '')}</span></span><span><b>${o.price ? money(o.price) : ''}</b> ${o.link ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">abrir</a>` : ''}</span></div>`).join('')}${r.best ? `<p><b>Melhor custo-benefício:</b> ${esc(r.best)}</p>` : ''}</div>`).join('');
+}
+function copyReq(kind, name, extra) {
+  return `Claude, pesquisa na internet ${kind} "${name}" ${extra}. Me dê opções com preço, loja e link, compare o custo-benefício, diga qual é a melhor e grave no arquivo pesquisas.json do meu app (pasta meu-app-pessoal).`;
+}
+function pageDesejos() {
+  let h = `<div class="card"><h2>Quero comprar...</h2><form data-form="wish"><input name="name" placeholder="O que você quer comprar?" required><input name="price" inputmode="decimal" placeholder="Preço que viu (R$)"><input name="link" placeholder="Link (opcional)"><select name="days"><option value="3">Esperar 3 dias</option><option value="7" selected>Esperar 7 dias</option><option value="15">Esperar 15 dias</option><option value="30">Esperar 30 dias</option></select><button>Adicionar à lista</button></form></div>`;
+  const inc = avgIncome(), hourly = inc ? inc / 160 : 0;
+  S.wishes.filter(w => w.status === 'esperando').forEach(w => {
+    const left = Math.ceil((new Date(w.created + 'T00:00').getTime() + w.days * 864e5 - Date.now()) / 864e5), ready = left <= 0;
+    h += `<div class="card"><h2>${esc(w.name)} <span class="tag">${money(w.price)}</span></h2>
+      <div class="sm">${ready ? '✅ Quarentena terminou, já pode decidir.' : '⏳ Faltam ' + left + ' dia(s) de espera.'}${hourly && w.price ? ` · equivale a ~${Math.round(w.price / hourly)}h do seu trabalho` : ''}</div>
+      <h3>Pare e reflita</h3>${QUESTIONS.map((q, i) => `<label>${esc(q)}</label><textarea style="min-height:48px" data-act="ans" data-id="${w.id}" data-i="${i}">${esc((w.answers || {})[i] || '')}</textarea>`).join('')}
+      ${researchHtml(w.name)}
+      <div class="grid"><button class="alt" data-act="copyW" data-id="${w.id}">🔎 Pedir pesquisa de preço</button><button class="alt" data-act="shop" data-id="${w.id}">Ver nas lojas</button></div>
+      ${w.link ? `<p class="sm"><a href="${esc(w.link)}" target="_blank" rel="noopener">link do produto</a></p>` : ''}
+      <div class="grid"><button data-act="wBuy" data-id="${w.id}" ${ready ? '' : 'disabled style="opacity:.4"'}>Comprei</button><button class="alt" data-act="wDrop" data-id="${w.id}">Desisti 💪</button></div></div>`;
+  });
+  const dropped = sum(S.wishes.filter(w => w.status === 'desisti').map(w => w.price));
+  h += `<div class="card"><h2>Economia por desistir</h2><div class="big ok">${money(dropped)}</div><div class="sm">${S.wishes.filter(w => w.status === 'desisti').length} compra(s) por impulso evitadas</div></div>`;
+  return h;
+}
+
+function pageViagens() {
+  let h = `<div class="card"><h2>Novo sonho de viagem</h2><form data-form="trip"><input name="name" placeholder="Destino ou cruzeiro" required><input name="date" type="date" required><input name="people" type="number" min="1" value="1" placeholder="Quantas pessoas"><input name="cost" inputmode="decimal" placeholder="Custo estimado total (R$) - pode deixar vazio"><button>Adicionar</button></form></div>`;
+  S.trips.forEach(t => {
+    const m = monthsUntil(t.date), saved = tripSavedTotal(t), need = Math.max(0, t.cost - saved), per = need / m;
+    h += `<div class="card"><h2>${esc(t.name)} <span class="tag">${brDate(t.date)}</span></h2><div class="sm">${t.people} pessoa(s) · faltam ${m} mês(es)</div>`;
+    if (!t.cost) h += `<p>Peça a pesquisa pra eu estimar o custo, ou digite o valor.</p><form data-form="tripcost" data-id="${t.id}"><input name="cost" inputmode="decimal" placeholder="Custo total (R$)"><button class="alt">Salvar custo</button></form>`;
+    else {
+      h += `<div class="bar"><i style="width:${Math.min(100, saved / t.cost * 100)}%"></i></div><div class="sm">Guardado ${money(saved)} de ${money(t.cost)}</div><div class="big">${money(per)}<span class="sm"> por mês</span></div>`;
+      const free = avgIncome() - avgExpense() - S.saveGoal, gap = per - free;
+      if (!avgIncome()) h += `<p class="sm">Lance suas receitas e gastos pra eu calcular o que cabe no seu orçamento.</p>`;
+      else if (gap <= 0) h += `<p class="ok">✅ Cabe no seu orçamento: sobra ${money(free)} por mês em média (depois da meta de poupança).</p>`;
+      else {
+        h += `<p class="bad">Faltam ${money(gap)} por mês pra caber. Sugestão de onde tirar:</p>`;
+        const avg = avgByCat(), disc = ['Restaurante', 'Lazer', 'Vestuário', 'Assinaturas', 'Beleza', 'Presentes', 'Outros'].filter(c => avg[c] > 0);
+        const cap = sum(disc.map(c => avg[c] * 0.5));
+        let rest = gap;
+        disc.forEach(c => { const cut = Math.min(rest, avg[c] * 0.5 * Math.min(1, gap / (cap || 1) * 1)); h += `<div class="row"><span>${esc(c)} <span class="sm">(média ${money(avg[c])})</span></span><b>-${money(cut)}</b></div>`; });
+        if (cap < gap) { const mm = Math.ceil(need / Math.max(1, free > 0 ? free + cap : cap)); h += `<p class="sm">Só com esses cortes ainda não fecha. No ritmo possível (~${money(Math.max(0, free) + cap)}/mês) a viagem cabe em cerca de ${mm} meses: considere adiar a data ou escolher uma opção mais barata.</p>`; }
+      }
+    }
+    h += researchHtml(t.name) + `<div class="grid"><button class="alt" data-act="copyT" data-id="${t.id}">🔎 Pedir pesquisa (passagem, hotel)</button><button class="alt" data-act="delT" data-id="${t.id}">Excluir</button></div></div>`;
+  });
+  return h;
+}
+
+function upcomingBdays(win) {
+  const n = new Date(), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  return S.bdays.map(b => { const [m, d] = b.date.split('-').slice(-2).map(Number); let x = new Date(n.getFullYear(), m - 1, d); if (x < t0) x = new Date(n.getFullYear() + 1, m - 1, d); return { ...b, days: Math.round((x - t0) / 864e5) }; }).filter(b => b.days <= win).sort((a, b) => a.days - b.days);
+}
+function giftSuggest(b) {
+  const imp = b.imp || 3;
+  let base = S.giftBudgetYear ? S.giftBudgetYear / Math.max(1, S.bdays.length) : avgIncome() * 0.01 * 3;
+  return Math.round(base * imp / 3 / 5) * 5;
+}
+function pageAniversarios() {
+  let h = `<div class="card"><h2>Novo aniversário</h2><form data-form="bday"><input name="name" placeholder="Nome" required><input name="date" type="date" required><label>Quanto essa pessoa é importante pra você? (1 a 5)</label><select name="imp"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select><button>Adicionar</button></form></div>`;
+  const list = upcomingBdays(366);
+  list.forEach(b => {
+    h += `<div class="card"><h2>🎂 ${esc(b.name)} <span class="tag">${b.days === 0 ? 'hoje' : b.days + ' dias'}</span></h2><div class="sm">${b.date.slice(-5).split('-').reverse().join('/')} · importância ${b.imp}/5</div>
+    <div class="row"><span>Valor sugerido pro presente</span><b>${money(giftSuggest(b))}</b></div>
+    <label>Pense: quanto ${esc(b.name)} é importante na sua vida? O que essa pessoa já fez por você? Que presente mostraria isso sem estourar o orçamento?</label>
+    <textarea data-act="idea" data-id="${b.id}" placeholder="Ideias de presente">${esc(b.idea || '')}</textarea>
+    <form data-form="bgift" data-id="${b.id}"><input name="spent" inputmode="decimal" placeholder="Quanto gastou (R$)" value="${b.spent || ''}"><button class="alt">Registrar valor gasto</button></form>
+    <button class="del" data-act="delB" data-id="${b.id}">Excluir</button></div>`;
+  });
+  return h;
+}
+
+function pageSaude() {
+  const seg = ['treino', 'comida', 'peso'].map(t => `<button class="${ui.health === t ? 'on' : ''}" data-act="htab" data-t="${t}">${{ treino: '🏋️ Treino', comida: '🍽️ Comida', peso: '⚖️ Peso' }[t]}</button>`).join('');
+  let h = `<div class="seg">${seg}</div>`;
+  const d = ui.day || today();
+  if (ui.health === 'treino') {
+    h += `<div class="card"><h2>Registrar treino</h2><form data-form="workout"><input name="date" type="date" value="${today()}"><select name="type">${Object.keys(MET).map(k => `<option>${k}</option>`).join('')}</select><input name="name" placeholder="Exercício (ex.: agachamento, esteira)"><div class="grid"><input name="min" type="number" placeholder="Minutos" required><input name="load" placeholder="Carga/séries/reps (opcional)"></div><button>Salvar treino</button></form><p class="sm">Calorias são estimativa (MET × seu peso × tempo). Varia com o seu biotipo.</p></div>`;
+    h += `<div class="card"><h2>Treinos recentes</h2>${S.workouts.slice().reverse().slice(0, 25).map(w => `<div class="row"><span>${esc(w.name || w.type)}<br><span class="sm">${brDate(w.date)} · ${esc(w.type)} · ${w.min}min ${esc(w.load || '')}</span></span><span><b>~${workoutKcal(w)} kcal</b> <button class="del" data-act="delW" data-id="${w.id}">✕</button></span></div>`).join('') || '<p class="sm">Nenhum treino ainda.</p>'}</div>`;
+  } else if (ui.health === 'comida') {
+    const foods = allFoods();
+    h += `<div class="card"><h2>O que eu comi</h2><form data-form="meal"><input name="date" type="date" value="${today()}"><select name="meal"><option>Café da manhã</option><option>Lanche</option><option>Almoço</option><option>Lanche da tarde</option><option>Jantar</option><option>Ceia</option></select><select name="food">${Object.keys(foods).sort().map(f => `<option>${esc(f)}</option>`).join('')}</select><input name="qty" type="number" step="0.5" value="1" placeholder="Quantidade de porções"><button>Adicionar</button></form>
+    <h3>Alimento que não está na lista</h3><form data-form="food"><div class="grid"><input name="name" placeholder="Nome (porção)" required><input name="kcal" type="number" placeholder="kcal" required></div><button class="alt">Cadastrar alimento</button></form></div>`;
+    h += `<div class="card"><h2>Hoje</h2>${dayCalories(today())}${S.meals.filter(m => m.date === today()).map(m => `<div class="row"><span>${esc(m.meal)}: ${esc(m.food)} ×${m.qty}</span><span>${Math.round(m.kcal)} kcal <button class="del" data-act="delM" data-id="${m.id}">✕</button></span></div>`).join('')}</div>`;
+  } else {
+    const p = S.profile, w = curWeight();
+    h += `<div class="card"><h2>Meus dados</h2><form data-form="profile"><div class="grid"><select name="sex"><option value="F" ${p.sex === 'F' ? 'selected' : ''}>Mulher</option><option value="M" ${p.sex === 'M' ? 'selected' : ''}>Homem</option></select><input name="age" type="number" placeholder="Idade" value="${p.age || ''}"></div><div class="grid"><input name="height" type="number" placeholder="Altura (cm)" value="${p.height || ''}"><input name="goalKg" inputmode="decimal" placeholder="Peso meta (kg)" value="${p.goalKg || ''}"></div><label>Prazo desejado pra meta (opcional)</label><input name="goalDate" type="date" value="${p.goalDate || ''}"><button class="alt">Salvar</button></form></div>
+    <div class="card"><h2>Registrar pesagem / avaliação</h2><form data-form="weight"><input name="date" type="date" value="${today()}"><div class="grid"><input name="kg" inputmode="decimal" placeholder="Peso (kg)" required><input name="fat" inputmode="decimal" placeholder="% gordura (opcional)"></div><input name="note" placeholder="Medidas ou observação da avaliação (opcional)"><button>Salvar</button></form></div>`;
+    h += `<div class="card"><h2>Evolução</h2>${lineChart(S.weights.map(x => ({ x: x.date, y: x.kg })), p.goalKg)}${goalText()}</div>`;
+    h += `<div class="card"><h2>Histórico</h2>${S.weights.slice().reverse().map(x => `<div class="row"><span>${brDate(x.date)} <span class="sm">${x.fat ? x.fat + '% gord. ' : ''}${esc(x.note || '')}</span></span><span><b>${x.kg} kg</b> <button class="del" data-act="delK" data-id="${x.id}">✕</button></span></div>`).join('') || '<p class="sm">Sem pesagens.</p>'}</div>`;
+  }
+  return h;
+}
+function goalText() {
+  const p = S.profile, ws = S.weights; if (!ws.length || !p.goalKg) return '<p class="sm">Defina o peso meta pra ver quanto falta.</p>';
+  const cur = curWeight(), diff = cur - p.goalKg, dir = diff > 0 ? 'perder' : 'ganhar', ad = Math.abs(diff);
+  if (ad < 0.1) return '<p class="ok">🎉 Você chegou na meta!</p>';
+  let h = `<p>Faltam <b>${ad.toFixed(1)} kg</b> pra ${dir}.</p>`;
+  const first = ws.filter(x => (new Date(today()) - new Date(x.date)) / 864e5 <= 42)[0] || ws[0], days = (new Date(ws[ws.length - 1].date) - new Date(first.date)) / 864e5;
+  if (days >= 7) {
+    const rate = (ws[ws.length - 1].kg - first.kg) / days * 7;
+    if ((diff > 0 && rate < -0.05) || (diff < 0 && rate > 0.05)) { const wk = Math.ceil(ad / Math.abs(rate)), dt = new Date(Date.now() + wk * 7 * 864e5); h += `<p>No seu ritmo (${rate.toFixed(2)} kg/semana) você chega em ~<b>${wk} semanas</b> (${brDate(ymd(dt))}).</p>`; }
+    else h += `<p class="sm">Pelo seu ritmo atual (${rate.toFixed(2)} kg/semana) ainda não está indo em direção à meta.</p>`;
+  } else h += '<p class="sm">Registre pesagens por pelo menos 1 semana pra eu calcular o seu ritmo.</p>';
+  if (p.goalDate) {
+    const dl = Math.max(1, Math.round((new Date(p.goalDate) - new Date(today())) / 864e5)), perDay = ad * 7700 / dl, perWeek = ad / (dl / 7);
+    h += `<p>Pra chegar em ${brDate(p.goalDate)}: ${dir} ${perWeek.toFixed(2)} kg/semana, ou seja, ${diff > 0 ? 'déficit' : 'superávit'} de ~<b>${Math.round(perDay)} kcal/dia</b> (treino + alimentação).</p>`;
+    if (perWeek > 1) h += `<p class="bad">⚠️ Esse ritmo é agressivo (acima de 1 kg/semana). Vale ampliar o prazo e conversar com seu personal ou nutricionista.</p>`;
+  }
+  return h + '<p class="sm">Estimativas. Cada corpo responde de um jeito.</p>';
+}
+
+const MOODS = ['😢', '😕', '😐', '🙂', '😍'];
+function pageDiario() {
+  const t = today(), di = S.diary[t] || {}, g = S.grat[t] || ['', '', ''];
+  let h = `<div class="card"><h2>🙏 Caderninho da gratidão</h2><label>Hoje eu agradeço por...</label>${[0, 1, 2].map(i => `<input data-act="grat" data-i="${i}" value="${esc(g[i] || '')}" placeholder="${i + 1}.">`).join('')}</div>
+  <div class="card"><h2>📔 Como foi meu dia</h2><div class="moods">${MOODS.map((m, i) => `<button class="${di.mood === i ? 'on' : ''}" data-act="mood" data-i="${i}">${m}</button>`).join('')}</div><textarea data-act="diary" style="min-height:140px" placeholder="Escreva sobre o seu dia...">${esc(di.text || '')}</textarea></div>
+  <div class="card"><h2>Dias anteriores</h2>`;
+  const days = [...new Set([...Object.keys(S.diary), ...Object.keys(S.grat)])].filter(d => d !== t).sort().reverse().slice(0, 30);
+  days.forEach(d => { const di2 = S.diary[d] || {}, gg = (S.grat[d] || []).filter(Boolean); h += `<div class="row" style="display:block"><b>${brDate(d)} ${di2.mood !== undefined ? MOODS[di2.mood] : ''}</b>${gg.length ? `<div class="sm">🙏 ${gg.map(esc).join(' · ')}</div>` : ''}${di2.text ? `<div>${esc(di2.text)}</div>` : ''}</div>`; });
+  return h + (days.length ? '' : '<p class="sm">Ainda não há dias anteriores.</p>') + '</div>';
+}
+
+function pageMais() {
+  return `<div class="menu"><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
+}
+function pageConfig() {
+  let h = `<div class="card"><h2>Meus cartões</h2>${S.cards.map(c => `<div class="row"><span>${esc(c.name)} <span class="sm">fecha ${c.close} · vence ${c.due}</span></span><button class="del" data-act="delC" data-id="${c.id}">✕</button></div>`).join('')}
+    <form data-form="card"><input name="name" placeholder="Nome do cartão" required><div class="grid"><input name="close" type="number" min="1" max="31" placeholder="Dia que fecha" required><input name="due" type="number" min="1" max="31" placeholder="Dia que vence" required></div><button class="alt">Adicionar cartão</button></form></div>
+    <div class="card"><h2>Metas</h2><form data-form="goals"><label>Quanto quero guardar por mês (R$)</label><input name="save" inputmode="decimal" value="${S.saveGoal || ''}"><label>Orçamento de presentes no ano (R$)</label><input name="gift" inputmode="decimal" value="${S.giftBudgetYear || ''}"><button class="alt">Salvar</button></form></div>
+    <div class="card"><h2>Categorias</h2>${S.cats.map(c => `<span class="tag">${esc(c)}</span> `).join('')}<form data-form="cat"><input name="name" placeholder="Nova categoria"><button class="alt">Adicionar</button></form></div>
+    <div class="card"><h2>Lembretes</h2><button class="alt" data-act="notif">Ativar notificações do celular</button><p class="sm">O app também avisa dentro dele (faixa amarela no Início).</p></div>
+    <div class="card"><h2>Pesquisas feitas pelo Claude</h2><button class="alt" data-act="impPesq">Importar pesquisas.json</button><p class="sm">Quando eu pesquisar preços, gravo o arquivo e você importa aqui.</p></div>
+    <div class="card"><h2>Backup</h2><div class="grid"><button data-act="export">Baixar backup</button><button class="alt" data-act="import">Restaurar backup</button></div><p class="sm">Seus dados ficam só neste aparelho. Baixe um backup de vez em quando.</p></div>`;
+  return h;
+}
+
+/* ===== Roteador ===== */
+const PAGES = { home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
+function render() {
+  const p = (location.hash || '#home').slice(1); ui.page = PAGES[p] ? p : 'home';
+  $('#title').textContent = TITLES[ui.page];
+  $('#app').innerHTML = PAGES[ui.page]();
+  const sub = { graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
+  $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
+  const m = $('#method'); if (m) { const f = () => $('#cardbox').style.display = m.value === 'Cartão' ? '' : 'none'; m.onchange = f; f(); }
+}
+window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+
+/* ===== Formulários ===== */
+const FORMS = {
+  expense: f => S.expenses.push({ id: uid(), date: f.date || today(), value: num(f.value), where: f.where, cat: f.cat, method: f.method, card: f.method === 'Cartão' ? f.card : '', inst: Math.max(1, parseInt(f.inst) || 1) }),
+  income: f => S.incomes.push({ id: uid(), date: f.date || today(), value: num(f.value), desc: f.desc }),
+  saved: f => S.saved.push({ id: uid(), date: today(), value: num(f.value), trip: f.trip }),
+  wish: f => S.wishes.push({ id: uid(), name: f.name, price: num(f.price), link: f.link, created: today(), days: +f.days, status: 'esperando', answers: {} }),
+  trip: f => S.trips.push({ id: uid(), name: f.name, date: f.date, people: +f.people || 1, cost: num(f.cost) }),
+  tripcost: (f, id) => { S.trips.find(t => t.id === id).cost = num(f.cost); },
+  bday: f => S.bdays.push({ id: uid(), name: f.name, date: f.date, imp: +f.imp }),
+  bgift: (f, id) => { S.bdays.find(b => b.id === id).spent = num(f.spent); },
+  workout: f => S.workouts.push({ id: uid(), date: f.date || today(), type: f.type, name: f.name, min: +f.min, load: f.load }),
+  meal: f => { const kc = allFoods()[f.food] || 0, q = parseFloat(f.qty) || 1; S.meals.push({ id: uid(), date: f.date || today(), meal: f.meal, food: f.food, qty: q, kcal: kc * q }); },
+  food: f => S.customFoods.push({ name: f.name, kcal: +f.kcal }),
+  profile: f => { S.profile = { sex: f.sex, age: +f.age, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }; },
+  weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
+  card: f => S.cards.push({ id: uid(), name: f.name, close: +f.close, due: +f.due }),
+  goals: f => { S.saveGoal = num(f.save); S.giftBudgetYear = num(f.gift); },
+  cat: f => { if (f.name) S.cats.push(f.name); }
+};
+document.addEventListener('submit', e => {
+  const form = e.target.closest('[data-form]'); if (!form) return;
+  e.preventDefault();
+  FORMS[form.dataset.form](Object.fromEntries(new FormData(form)), form.dataset.id);
+  save(); render();
+});
+
+/* ===== Ações ===== */
+const del = (arr, id) => { const i = S[arr].findIndex(x => x.id === id); if (i >= 0) S[arr].splice(i, 1); };
+const copy = t => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => alert('Pedido copiado! Cole no Claude Code.'), () => prompt('Copie este pedido:', t)); };
+const ACTS = {
+  delE: id => del('expenses', id), delI: id => del('incomes', id), delS: id => del('saved', id), delW: id => del('workouts', id), delM: id => del('meals', id), delK: id => del('weights', id), delB: id => del('bdays', id), delC: id => del('cards', id), delT: id => del('trips', id),
+  wBuy: id => { S.wishes.find(w => w.id === id).status = 'comprei'; },
+  wDrop: id => { S.wishes.find(w => w.id === id).status = 'desisti'; },
+  htab: (id, el) => { ui.health = el.dataset.t; },
+  mood: (id, el) => { const t = today(); S.diary[t] = S.diary[t] || {}; S.diary[t].mood = +el.dataset.i; },
+  copyW: id => { const w = S.wishes.find(x => x.id === id); copy(copyReq('os melhores preços e o melhor custo-benefício de', w.name, w.price ? `(vi por ${money(w.price)})` : '')); return true; },
+  copyT: id => { const t = S.trips.find(x => x.id === id); copy(copyReq('passagens, hospedagem e/ou cruzeiro para', t.name, `em ${brDate(t.date)} para ${t.people} pessoa(s), saindo de onde moro`)); return true; },
+  shop: id => { const w = S.wishes.find(x => x.id === id); window.open('https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(w.name), '_blank'); return true; },
+  notif: () => { if (!('Notification' in window)) return alert('Este navegador não suporta notificações.'); Notification.requestPermission().then(p => alert(p === 'granted' ? 'Notificações ativadas.' : 'Notificações não permitidas.')); return true; },
+  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'backup-minha-vida-' + today() + '.json'; a.click(); return true; },
+  import: () => { $('#fileBackup').click(); return true; },
+  impPesq: () => { $('#filePesq').click(); return true; }
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || !ACTS[el.dataset.act] || ['TEXTAREA', 'INPUT'].includes(el.tagName)) return;
+  if (el.dataset.act.startsWith('del') && !confirm('Excluir este item?')) return;
+  const skip = ACTS[el.dataset.act](el.dataset.id, el);
+  if (!skip) { save(); render(); }
+});
+document.addEventListener('input', e => {
+  const el = e.target, a = el.dataset.act; if (!a) return; const t = today();
+  if (a === 'diary') { S.diary[t] = S.diary[t] || {}; S.diary[t].text = el.value; }
+  else if (a === 'grat') { S.grat[t] = S.grat[t] || ['', '', '']; S.grat[t][+el.dataset.i] = el.value; }
+  else if (a === 'ans') { const w = S.wishes.find(x => x.id === el.dataset.id); w.answers = w.answers || {}; w.answers[el.dataset.i] = el.value; }
+  else if (a === 'idea') S.bdays.find(b => b.id === el.dataset.id).idea = el.value;
+  save();
+});
+$('#fileBackup').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(t)); save(); render(); alert('Backup restaurado.'); } catch (x) { alert('Arquivo inválido.'); } }); };
+$('#filePesq').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => { try { const j = JSON.parse(t), arr = j.researches || j.pesquisas || [].concat(j); arr.forEach(r => { S.research = S.research.filter(x => !(x.for === r.for && x.date === r.date)); S.research.push(r); }); save(); render(); alert(arr.length + ' pesquisa(s) importada(s).'); } catch (x) { alert('Arquivo inválido.'); } });
+};
+
+/* ===== Início ===== */
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('Notification' in window && Notification.permission === 'granted' && S.remindedOn !== today()) {
+  const hint = !(S.grat[today()] || []).some(Boolean) ? 'Hora de escrever sua gratidão de hoje 🌸' : '';
+  const b = upcomingBdays(7)[0];
+  if (hint || b) { new Notification('Minha Vida', { body: hint || `Aniversário de ${b.name} em ${b.days} dia(s)` }); S.remindedOn = today(); save(); }
+}
