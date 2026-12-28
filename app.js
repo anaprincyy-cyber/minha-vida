@@ -406,6 +406,30 @@ $('#fileAval').onchange = e => {
   });
 };
 
+/* ===== Importação automática (arquivos publicados junto com o app) ===== */
+function autoImport() {
+  const get = f => fetch(f + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  S.imported = S.imported || [];
+  let changed = false;
+  Promise.all([get('avaliacoes.json'), get('pesquisas.json')]).then(([av, pq]) => {
+    if (av) {
+      if (av.profile && !S.profile.birth) { S.profile = Object.assign(S.profile, av.profile); changed = true; }
+      (av.avaliacoes || []).forEach(a => {
+        const id = 'aval-' + a.date; if (S.imported.includes(id)) return;
+        S.imported.push(id); S.weights = S.weights.filter(w => w.date !== a.date);
+        S.weights.push({ id: uid(), date: a.date, kg: num(a.kg), fat: a.fat || '', lean: a.lean || '', note: a.note || '', m: a.medidas }); changed = true;
+      });
+      S.weights.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    if (pq) [].concat(pq.researches || pq.pesquisas || pq).forEach(r => {
+      const id = 'pesq-' + r.for + '-' + r.date; if (S.imported.includes(id)) return;
+      S.imported.push(id); S.research.push(r); changed = true;
+    });
+    if (changed) { save(); render(); }
+  });
+}
+autoImport();
+
 /* ===== Início ===== */
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

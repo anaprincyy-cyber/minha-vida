@@ -1,0 +1,16 @@
+{
+  "profile": { "sex": "F", "birth": "1980-11-21", "height": 159, "goalKg": 70 },
+  "avaliacoes": [
+    {
+      "date": "2026-06-05",
+      "kg": 73.4,
+      "fat": 23.81,
+      "lean": 55.92,
+      "note": "Pollock 7 dobras. IMC 29,0. RCQ 0,81. Peso ideal 70 kg, % proposta 20. Próxima avaliação 03/09/2026.",
+      "medidas": {
+        "Ombros": "109", "Tórax": "86", "Abdômen": "101", "Cintura": "87,5", "Quadril": "108,5",
+        "Braço E": "30,5", "Braço D": "31", "Coxa E": "54", "Coxa D": "54,5", "Perna E": "36", "Perna D": "36"
+      }
+    }
+  ]
+}
