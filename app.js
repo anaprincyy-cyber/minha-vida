@@ -5,7 +5,7 @@ const DEF = {
   cards: [], manualInv: [], fixed: [], checks: {}, expenses: [], incomes: [], saved: [],
   cats: ['Estudos','Medicamentos','Restaurante','Vestuário','Lazer','Mercado','Moradia','Transporte','Contas e boletos','Presentes','Saúde','Beleza','Assinaturas','Outros'],
   saveGoal: 0, giftBudgetYear: 0,
-  wishes: [], trips: [], bdays: [], diary: {}, grat: {}, books: [], movies: [],
+  wishes: [], trips: [], bdays: [], diary: {}, grat: {}, books: [], movies: [], tasks: [], taskDone: {},
   workouts: [], meals: [], customFoods: [], weights: [], research: [],
   profile: { sex: 'F', age: 0, height: 0, goalKg: 0, goalDate: '' }, remindedOn: '',
   hide: false, lock: { cred: '', pin: '', salt: '' }
@@ -114,7 +114,7 @@ function lineChart(pts, goal) {
 
 /* ===== Páginas ===== */
 const NAV = [['home', '🏠', 'Início'], ['gastos', '💸', 'Gastos'], ['desejos', '🛍️', 'Desejos'], ['saude', '💪', 'Saúde'], ['diario', '📔', 'Diário'], ['mais', '☰', 'Mais']];
-const TITLES = { livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
+const TITLES = { planner: 'Planner da semana', livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
 
 /* ===== Faturas dos cartões por mês de vencimento ===== */
 function cardBills(k) {
@@ -156,6 +156,8 @@ function pageHome() {
   let h = '';
   if (!(S.grat[t] || []).some(x => x)) h += `<div class="banner">🌸 Você ainda não escreveu sua gratidão de hoje. <a href="#diario">Escrever agora</a></div>`;
   upcomingBdays(30).forEach(b => h += `<div class="banner">🎂 ${esc(b.name)} faz aniversário ${b.days === 0 ? 'HOJE' : 'em ' + b.days + ' dia(s)'}. <a href="#aniversarios">Planejar presente</a></div>`);
+  const pend = tasksOn(t).filter(x => !x.done).length;
+  if (pend) h += `<div class="banner">📅 Você tem ${pend} tarefa(s) pra fazer hoje. <a href="#planner">Abrir planner</a></div>`;
   h += monthNav();
   h += `<div class="card"><div class="sm">Saldo previsto do mês</div><div class="big ${saldo < 0 ? 'bad' : 'ok'}">${money(saldo)}</div>
     <div class="grid" style="margin-top:12px"><div><div class="sm">Vou receber</div><div class="big ok" style="font-size:20px">${money(s.inAll)}</div><div class="sm">já recebi ${money(s.inDone)}</div></div>
@@ -426,6 +428,36 @@ function pageContas() {
   return h;
 }
 
+/* ===== Planner semanal ===== */
+const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const addDays = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return ymd(x); };
+const wkStart = d => { const x = new Date(d + 'T00:00'); return addDays(d, -((x.getDay() + 6) % 7)); };
+const weekOf = () => ui.wk || wkStart(today());
+function tasksOn(d) {
+  const dow = new Date(d + 'T00:00').getDay();
+  return S.tasks.filter(t => t.rep ? (t.rep.includes(dow) && d >= t.start) : t.date === d)
+    .map(t => ({ t, d, done: !!S.taskDone[t.id + '|' + d] }))
+    .sort((a, b) => (a.t.time || '99:99').localeCompare(b.t.time || '99:99') || a.t.title.localeCompare(b.t.title));
+}
+function pagePlanner() {
+  const wk = weekOf(), days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(wk, i)), t0 = today();
+  const all = days.map(tasksOn), total = sum(all.map(a => a.length)), done = sum(all.map(a => a.filter(x => x.done).length));
+  let h = `<div class="seg"><button data-act="wkPrev">◀</button><button class="on" style="flex:3" data-act="wkNow">${brDate(days[0]).slice(0, 5)} a ${brDate(days[6]).slice(0, 5)}</button><button data-act="wkNext">▶</button></div>
+  <div class="card"><h2>Minha semana</h2><div class="bar"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></div><div class="sm">${done} de ${total} tarefa(s) concluída(s)${total && done === total ? ' 🎉' : ''}</div></div>
+  <div class="card"><details ${total ? '' : 'open'}><summary>➕ Nova tarefa</summary><form data-form="task">
+    <input name="title" placeholder="O que você quer fazer?" required>
+    <label>Horário (opcional)</label><input name="time" type="time">
+    <label>Em quais dias desta semana?</label>
+    <div class="chips">${days.map((d, i) => `<label class="chip"><input type="checkbox" name="wd${i}" ${d === t0 ? 'checked' : ''}> ${WD[new Date(d + 'T00:00').getDay()]} ${d.slice(8)}</label>`).join('')}</div>
+    <label class="chip" style="display:inline-flex;margin-top:6px"><input type="checkbox" name="rep"> 🔁 Repetir toda semana</label>
+    <button>Adicionar</button></form></details></div>`;
+  days.forEach((d, i) => {
+    h += `<div class="card"><h2>${WD[new Date(d + 'T00:00').getDay()]} ${brDate(d).slice(0, 5)} ${d === t0 ? '<span class="tag">hoje</span>' : ''}</h2>`
+      + (all[i].map(x => `<div class="row"><span><button class="mini ${x.done ? '' : 'alt'}" data-act="ptg" data-id="${x.t.id}" data-d="${d}">${x.done ? '✅' : '⬜'}</button> <span style="${x.done ? 'text-decoration:line-through;opacity:.55' : ''}">${x.t.time ? esc(x.t.time) + ' · ' : ''}${esc(x.t.title)}${x.t.rep ? ' 🔁' : ''}</span></span><button class="del" data-act="delTask" data-id="${x.t.id}">✕</button></div>`).join('') || '<p class="sm">Sem tarefas.</p>') + '</div>';
+  });
+  return h;
+}
+
 /* ===== Livros e filmes ===== */
 const stars = n => n ? '⭐'.repeat(n) : '';
 function bookCard(b) {
@@ -462,7 +494,7 @@ function pageLivros() {
 }
 
 function pageMais() {
-  return `<div class="menu"><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
+  return `<div class="menu"><a href="#planner"><b>📅</b>Planner da semana</a><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
 }
 function pageConfig() {
   let h = `<div class="card"><h2>Meus cartões</h2>${S.cards.map(c => `<div class="row"><span>${esc(c.name)} <span class="sm">fecha ${c.close} · vence ${c.due}</span></span><button class="del" data-act="delC" data-id="${c.id}">✕</button></div>`).join('')}
@@ -478,13 +510,13 @@ function pageConfig() {
 }
 
 /* ===== Roteador ===== */
-const PAGES = { livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
+const PAGES = { planner: pagePlanner, livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
 function render() {
   const raw = (location.hash || '#home').slice(1), parts = raw.split('/'), p = parts[0]; ui.arg = decodeURIComponent(parts.slice(1).join('/')); ui.page = PAGES[p] ? p : 'home';
   if (ui.page !== 'diario') ui.dday = null;
   $('#title').textContent = TITLES[ui.page];
   $('#app').innerHTML = PAGES[ui.page]();
-  const sub = { livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
+  const sub = { planner: 'mais', livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
   $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
   $('#eye').textContent = S.hide ? '🙈' : '👁'; $('#eye').title = S.hide ? 'Mostrar valores' : 'Ocultar valores';
   $('#lockbtn').style.display = lockOn() ? '' : 'none';
@@ -507,6 +539,12 @@ const FORMS = {
   food: f => S.customFoods.push({ name: f.name, kcal: +f.kcal }),
   profile: f => { S.profile = Object.assign(S.profile, { sex: f.sex, birth: f.birth, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }); },
   weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
+  task: f => {
+    const wk = weekOf(), ds = [0, 1, 2, 3, 4, 5, 6].filter(i => f['wd' + i]).map(i => addDays(wk, i));
+    if (!ds.length) return alert('Escolha pelo menos um dia.');
+    if (f.rep) S.tasks.push({ id: uid(), title: f.title, time: f.time, rep: [...new Set(ds.map(d => new Date(d + 'T00:00').getDay()))], start: ds[0] });
+    else ds.forEach(d => S.tasks.push({ id: uid(), title: f.title, time: f.time, date: d }));
+  },
   book: f => S.books.push({ id: uid(), title: f.title, author: f.author, pages: +f.pages || 0, page: +f.page || 0, status: f.status, rating: 0, quotes: [], started: f.status === 'lendo' ? today() : '' }),
   bookpage: (f, id) => { const b = S.books.find(x => x.id === id); b.page = +f.page || 0; },
   quote: (f, id) => { const b = S.books.find(x => x.id === id); (b.quotes = b.quotes || []).unshift({ id: uid(), text: f.text, page: f.page, date: today() }); },
@@ -529,6 +567,9 @@ const del = (arr, id) => { const i = S[arr].findIndex(x => x.id === id); if (i >
 const copy = t => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => alert('Pedido copiado! Cole no Claude Code.'), () => prompt('Copie este pedido:', t)); };
 const ACTS = {
   saveNow: () => { save(); stamp(); return true; },
+  wkPrev: () => { ui.wk = addDays(weekOf(), -7); }, wkNext: () => { ui.wk = addDays(weekOf(), 7); }, wkNow: () => { ui.wk = null; },
+  ptg: (id, el) => { const k = id + '|' + el.dataset.d; if (S.taskDone[k]) delete S.taskDone[k]; else S.taskDone[k] = true; },
+  delTask: id => del('tasks', id),
   ltab: (id, el) => { ui.lib = el.dataset.t; },
   delBook: id => del('books', id), delMovie: id => del('movies', id),
   delQ: (id, el) => { const b = S.books.find(x => x.id === id); b.quotes = (b.quotes || []).filter(q => q.id !== el.dataset.q); },

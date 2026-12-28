@@ -52,3 +52,6 @@ header{display:flex;justify-content:space-between;align-items:center}
 .lockbox input{text-align:center;font-size:22px;letter-spacing:6px}
 .lockbox button{background:#fff;color:var(--p)}
 .lockbox button.alt{background:transparent;color:#fff;border:1px solid #e9dcf7}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:#fff4f9;border:1px solid var(--pm);border-radius:20px;padding:6px 10px;font-size:13px;color:var(--t);font-weight:700}
+.chip input{width:auto;margin:0;padding:0}
