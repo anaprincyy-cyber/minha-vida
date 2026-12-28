@@ -5,7 +5,7 @@ const DEF = {
   cards: [], manualInv: [], fixed: [], checks: {}, expenses: [], incomes: [], saved: [],
   cats: ['Estudos','Medicamentos','Restaurante','Vestuário','Lazer','Mercado','Moradia','Transporte','Contas e boletos','Presentes','Saúde','Beleza','Assinaturas','Outros'],
   saveGoal: 0, giftBudgetYear: 0,
-  wishes: [], trips: [], bdays: [], diary: {}, grat: {},
+  wishes: [], trips: [], bdays: [], diary: {}, grat: {}, books: [], movies: [],
   workouts: [], meals: [], customFoods: [], weights: [], research: [],
   profile: { sex: 'F', age: 0, height: 0, goalKg: 0, goalDate: '' }, remindedOn: ''
 };
@@ -113,7 +113,7 @@ function lineChart(pts, goal) {
 
 /* ===== Páginas ===== */
 const NAV = [['home', '🏠', 'Início'], ['gastos', '💸', 'Gastos'], ['desejos', '🛍️', 'Desejos'], ['saude', '💪', 'Saúde'], ['diario', '📔', 'Diário'], ['mais', '☰', 'Mais']];
-const TITLES = { cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
+const TITLES = { livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
 
 /* ===== Faturas dos cartões por mês de vencimento ===== */
 function cardBills(k) {
@@ -354,8 +354,8 @@ function goalText() {
 const MOODS = ['😢', '😕', '😐', '🙂', '😍'];
 function pageDiario() {
   const t = today(), di = S.diary[t] || {}, g = S.grat[t] || ['', '', ''];
-  let h = `<div class="card"><h2>🙏 Caderninho da gratidão</h2><label>Hoje eu agradeço por...</label>${[0, 1, 2].map(i => `<input data-act="grat" data-i="${i}" value="${esc(g[i] || '')}" placeholder="${i + 1}.">`).join('')}</div>
-  <div class="card"><h2>📔 Como foi meu dia</h2><div class="moods">${MOODS.map((m, i) => `<button class="${di.mood === i ? 'on' : ''}" data-act="mood" data-i="${i}">${m}</button>`).join('')}</div><textarea data-act="diary" style="min-height:140px" placeholder="Escreva sobre o seu dia...">${esc(di.text || '')}</textarea></div>
+  let h = `<div class="card"><h2>🙏 Caderninho da gratidão</h2><label>Hoje eu agradeço por...</label>${[0, 1, 2].map(i => `<input data-act="grat" data-i="${i}" value="${esc(g[i] || '')}" placeholder="${i + 1}.">`).join('')}<p class="sm savedmsg">✓ Salva automaticamente enquanto você digita</p></div>
+  <div class="card"><h2>📔 Como foi meu dia</h2><div class="moods">${MOODS.map((m, i) => `<button class="${di.mood === i ? 'on' : ''}" data-act="mood" data-i="${i}">${m}</button>`).join('')}</div><textarea data-act="diary" style="min-height:140px" placeholder="Escreva sobre o seu dia...">${esc(di.text || '')}</textarea><button data-act="saveNow">💾 Salvar</button><p class="sm savedmsg">✓ Salvo automaticamente enquanto você digita</p></div>
   <div class="card"><h2>Dias anteriores</h2>`;
   const days = [...new Set([...Object.keys(S.diary), ...Object.keys(S.grat)])].filter(d => d !== t).sort().reverse().slice(0, 30);
   days.forEach(d => { const di2 = S.diary[d] || {}, gg = (S.grat[d] || []).filter(Boolean); h += `<div class="row" style="display:block"><b>${brDate(d)} ${di2.mood !== undefined ? MOODS[di2.mood] : ''}</b>${gg.length ? `<div class="sm">🙏 ${gg.map(esc).join(' · ')}</div>` : ''}${di2.text ? `<div>${esc(di2.text)}</div>` : ''}</div>`; });
@@ -424,8 +424,43 @@ function pageContas() {
   return h;
 }
 
+/* ===== Livros e filmes ===== */
+const stars = n => n ? '⭐'.repeat(n) : '';
+function bookCard(b) {
+  const pct = b.pages ? Math.min(100, Math.round((b.page || 0) / b.pages * 100)) : 0, qs = b.quotes || [];
+  return `<div class="card"><h2>${esc(b.title)}</h2><div class="sm">${esc(b.author || '')} ${stars(b.rating)}</div>
+  ${b.status === 'lendo' ? `<div class="bar"><i style="width:${pct}%"></i></div><div class="sm">página ${b.page || 0}${b.pages ? ' de ' + b.pages + ' (' + pct + '%)' : ''}</div>
+    <form data-form="bookpage" data-id="${b.id}"><div class="grid"><input name="page" type="number" min="0" placeholder="Parei na página"><button class="alt">Atualizar</button></div></form>` : ''}
+  <details ${b.status === 'lendo' ? 'open' : ''}><summary>✍️ Trechos importantes (${qs.length})</summary>
+    ${qs.map(q => `<div class="row" style="align-items:flex-start"><span>“${esc(q.text)}”<br><span class="sm">${q.page ? 'pág. ' + esc(q.page) + ' · ' : ''}${brDate(q.date)}</span></span><button class="del" data-act="delQ" data-id="${b.id}" data-q="${q.id}">✕</button></div>`).join('')}
+    <form data-form="quote" data-id="${b.id}"><textarea name="text" placeholder="Escreva aqui o trecho que você gostou..." required></textarea><input name="page" type="number" placeholder="Página (opcional)"><button>Salvar trecho</button></form></details>
+  <div class="grid" style="margin-top:8px">${b.status === 'lendo' ? `<button class="alt" data-act="bstat" data-id="${b.id}" data-s="lido">Terminei ✅</button>` : b.status === 'lido' ? `<button class="alt" data-act="bstat" data-id="${b.id}" data-s="lendo">Reler</button>` : `<button class="alt" data-act="bstat" data-id="${b.id}" data-s="lendo">Começar a ler</button>`}<button class="alt" data-act="delBook" data-id="${b.id}">Excluir</button></div></div>`;
+}
+function pageLivros() {
+  const tab = ui.lib || 'livros';
+  let h = `<div class="seg"><button class="${tab === 'livros' ? 'on' : ''}" data-act="ltab" data-t="livros">📚 Livros</button><button class="${tab === 'filmes' ? 'on' : ''}" data-act="ltab" data-t="filmes">🎬 Filmes</button></div>`;
+  if (tab === 'livros') {
+    h += `<div class="card"><details><summary>➕ Adicionar livro</summary><form data-form="book"><input name="title" placeholder="Título do livro" required><input name="author" placeholder="Autor(a)">
+      <select name="status"><option value="lendo">Estou lendo agora</option><option value="quero">Quero ler</option><option value="lido">Já li</option></select>
+      <div class="grid"><input name="pages" type="number" placeholder="Total de páginas"><input name="page" type="number" placeholder="Página atual"></div><button>Adicionar</button></form></details></div>`;
+    const sec = (t, s) => { const l = S.books.filter(b => b.status === s); return l.length ? `<h3 style="margin:14px 4px 6px">${t}</h3>` + l.map(bookCard).join('') : ''; };
+    h += sec('📖 Lendo agora', 'lendo') + sec('📌 Quero ler', 'quero') + sec('✅ Já li', 'lido');
+    if (!S.books.length) h += '<p class="sm">Nenhum livro ainda. Toque em "Adicionar livro".</p>';
+  } else {
+    h += `<div class="card"><details><summary>➕ Adicionar filme</summary><form data-form="movie"><input name="title" placeholder="Título do filme ou série" required>
+      <select name="status"><option value="quero">Quero assistir</option><option value="assistido">Já assisti</option></select>
+      <select name="rating"><option value="0">Sem nota</option><option value="5">⭐⭐⭐⭐⭐</option><option value="4">⭐⭐⭐⭐</option><option value="3">⭐⭐⭐</option><option value="2">⭐⭐</option><option value="1">⭐</option></select>
+      <input name="note" placeholder="O que achou? (opcional)"><button>Adicionar</button></form></details></div>`;
+    const row = m => `<div class="row"><span>${esc(m.title)} ${stars(m.rating)}<br><span class="sm">${esc(m.note || '')}${m.date ? ' · ' + brDate(m.date) : ''}</span></span><span>${m.status === 'quero' ? `<button class="mini alt" data-act="mstat" data-id="${m.id}">Assisti</button> ` : ''}<button class="del" data-act="delMovie" data-id="${m.id}">✕</button></span></div>`;
+    const sec = (t, s) => { const l = S.movies.filter(m => m.status === s); return l.length ? `<div class="card"><h2>${t}</h2>${l.map(row).join('')}</div>` : ''; };
+    h += sec('🍿 Quero assistir', 'quero') + sec('✅ Já assisti', 'assistido');
+    if (!S.movies.length) h += '<p class="sm">Nenhum filme ainda.</p>';
+  }
+  return h;
+}
+
 function pageMais() {
-  return `<div class="menu"><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
+  return `<div class="menu"><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
 }
 function pageConfig() {
   let h = `<div class="card"><h2>Meus cartões</h2>${S.cards.map(c => `<div class="row"><span>${esc(c.name)} <span class="sm">fecha ${c.close} · vence ${c.due}</span></span><button class="del" data-act="delC" data-id="${c.id}">✕</button></div>`).join('')}
@@ -440,12 +475,12 @@ function pageConfig() {
 }
 
 /* ===== Roteador ===== */
-const PAGES = { cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
+const PAGES = { livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
 function render() {
   const raw = (location.hash || '#home').slice(1), parts = raw.split('/'), p = parts[0]; ui.arg = decodeURIComponent(parts.slice(1).join('/')); ui.page = PAGES[p] ? p : 'home';
   $('#title').textContent = TITLES[ui.page];
   $('#app').innerHTML = PAGES[ui.page]();
-  const sub = { cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
+  const sub = { livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
   $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
   const m = $('#method'); if (m) { const f = () => $('#cardbox').style.display = m.value === 'Cartão' ? '' : 'none'; m.onchange = f; f(); }
 }
@@ -466,6 +501,10 @@ const FORMS = {
   food: f => S.customFoods.push({ name: f.name, kcal: +f.kcal }),
   profile: f => { S.profile = Object.assign(S.profile, { sex: f.sex, birth: f.birth, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }); },
   weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
+  book: f => S.books.push({ id: uid(), title: f.title, author: f.author, pages: +f.pages || 0, page: +f.page || 0, status: f.status, rating: 0, quotes: [], started: f.status === 'lendo' ? today() : '' }),
+  bookpage: (f, id) => { const b = S.books.find(x => x.id === id); b.page = +f.page || 0; },
+  quote: (f, id) => { const b = S.books.find(x => x.id === id); (b.quotes = b.quotes || []).unshift({ id: uid(), text: f.text, page: f.page, date: today() }); },
+  movie: f => S.movies.push({ id: uid(), title: f.title, status: f.status, rating: +f.rating || 0, note: f.note, date: f.status === 'assistido' ? today() : '' }),
   fixed: f => S.fixed.push({ id: uid(), type: f.type, name: f.name, value: num(f.value), day: new Date(f.due + 'T00:00').getDate(), cat: f.cat, from: mkey(f.due), only: f.freq === 'once' ? mkey(f.due) : '' }),
   fatura: f => S.manualInv.push({ id: uid(), card: f.card, value: num(f.value), due: f.due }),
   card: f => S.cards.push({ id: uid(), name: f.name, close: new Date(f.close + 'T00:00').getDate(), due: new Date(f.due + 'T00:00').getDate() }),
@@ -483,6 +522,12 @@ document.addEventListener('submit', e => {
 const del = (arr, id) => { const i = S[arr].findIndex(x => x.id === id); if (i >= 0) S[arr].splice(i, 1); };
 const copy = t => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => alert('Pedido copiado! Cole no Claude Code.'), () => prompt('Copie este pedido:', t)); };
 const ACTS = {
+  saveNow: () => { save(); stamp(); return true; },
+  ltab: (id, el) => { ui.lib = el.dataset.t; },
+  delBook: id => del('books', id), delMovie: id => del('movies', id),
+  delQ: (id, el) => { const b = S.books.find(x => x.id === id); b.quotes = (b.quotes || []).filter(q => q.id !== el.dataset.q); },
+  bstat: (id, el) => { const b = S.books.find(x => x.id === id); b.status = el.dataset.s; if (b.status === 'lido') { const n = parseInt(prompt('Que nota você dá pra este livro (1 a 5)?', '5')); if (n >= 1 && n <= 5) b.rating = n; b.finished = today(); if (b.pages) b.page = b.pages; } if (b.status === 'lendo' && !b.started) b.started = today(); },
+  mstat: (id, el) => { const m = S.movies.find(x => x.id === id); m.status = 'assistido'; m.date = today(); const n = parseInt(prompt('Que nota você dá pra este filme (1 a 5)?', '5')); if (n >= 1 && n <= 5) m.rating = n; },
   delX: id => del('fixed', id),
   cmPrev: () => { shiftMonth(-1); }, cmNext: () => { shiftMonth(1); },
   tg: id => toggleCheck(id),
@@ -513,8 +558,9 @@ document.addEventListener('input', e => {
   else if (a === 'grat') { S.grat[t] = S.grat[t] || ['', '', '']; S.grat[t][+el.dataset.i] = el.value; }
   else if (a === 'ans') { const w = S.wishes.find(x => x.id === el.dataset.id); w.answers = w.answers || {}; w.answers[el.dataset.i] = el.value; }
   else if (a === 'idea') S.bdays.find(b => b.id === el.dataset.id).idea = el.value;
-  save();
+  save(); stamp();
 });
+function stamp() { const t = '✓ Salvo às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); document.querySelectorAll('.savedmsg').forEach(m => m.textContent = t); }
 $('#fileBackup').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(t)); save(); render(); alert('Backup restaurado.'); } catch (x) { alert('Arquivo inválido.'); } }); };
 $('#filePesq').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
