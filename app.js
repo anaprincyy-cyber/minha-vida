@@ -402,7 +402,8 @@ function pageDiario() {
 }
 
 /* ===== Contas do mês (a pagar / a receber, com check) ===== */
-const cm = () => ui.cm || mkey(today());
+const START = '2027-01'; // o app começa em jan/2027; meses antes ficam guardados, mas escondidos
+const cm = () => { const k = ui.cm || mkey(today()); return k < START ? START : k; };
 function shiftMonth(n) { const [y, m] = cm().split('-').map(Number), d = new Date(y, m - 1 + n, 1); ui.cm = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
 function dayOf(f, k) {
   if (!f.rule) return f.day;
@@ -410,7 +411,7 @@ function dayOf(f, k) {
   return f.rule === 'last' ? last : last - 1;
 }
 function monthItems(k) {
-  const items = [];
+  const items = []; if (k < START) return items;
   S.fixed.forEach(f => {
     if ((f.only && f.only !== k) || (f.from && k < f.from)) return;
     const key = f.id + '|' + k, c = S.checks[key] || {};
@@ -660,7 +661,10 @@ function autoImport() {
   S.imported = S.imported || [];
   let changed = false;
   Promise.all([get('avaliacoes.json'), get('pesquisas.json'), get('faturas.json'), get('fixos.json')]).then(([av, pq, ft, fx]) => {
-    if (fx) (fx.fixed || []).forEach(f => { const id = 'fixo-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.fixed.push(f); changed = true; });
+    if (fx) {
+      (fx.fixed || []).forEach(f => { const id = 'fixo-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.fixed.push(f); changed = true; });
+      (fx.updates || []).forEach((u, i) => { const id = 'fixo-upd-' + (u.n || i); if (S.imported.includes(id)) return; S.imported.push(id); const x = S.fixed.find(y => y.id === u.id); if (x) Object.assign(x, u.set); changed = true; });
+    }
     if (ft) {
       (ft.cats || []).forEach(c => { if (!S.cats.includes(c)) { S.cats.push(c); changed = true; } });
       S.cardAlias = S.cardAlias || {};
