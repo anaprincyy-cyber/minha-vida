@@ -325,6 +325,16 @@ function monthItems(k) {
     const c = S.cards.find(x => x.id === f.card), key = 'f:' + f.id, ch = S.checks[key] || {};
     items.push({ key, t: 'out', name: 'Fatura ' + (c ? c.name : 'do cartão'), value: ch.value ?? f.value, day: +f.due.slice(8), done: !!ch.done, inv: true });
   });
+  // faturas abertas dos cartões (soma dos lançamentos), com vencimento neste mês e ainda por vir
+  S.cards.forEach(c => {
+    Object.entries(invoices(c)).forEach(([idx, v]) => {
+      const i = +idx, dm = i + (c.due <= c.close ? 1 : 0), y = Math.floor(dm / 12), m = dm % 12 + 1;
+      if (`${y}-${pad(m)}` !== k || `${y}-${pad(m)}-${pad(c.due)}` < today()) return;
+      if (S.manualInv.some(f => f.card === c.id && mkey(f.due) === k)) return;
+      const key = 'c:' + c.id + ':' + i, ch = S.checks[key] || {};
+      items.push({ key, t: 'out', name: 'Fatura ' + c.name + ' (soma dos lançamentos)', value: ch.value ?? Math.round(v * 100) / 100, day: c.due, done: !!ch.done, inv: true });
+    });
+  });
   return items.sort((a, b) => a.day - b.day);
 }
 function contasSummary(k) {
@@ -493,10 +503,17 @@ function autoImport() {
   Promise.all([get('avaliacoes.json'), get('pesquisas.json'), get('faturas.json')]).then(([av, pq, ft]) => {
     if (ft) {
       (ft.cats || []).forEach(c => { if (!S.cats.includes(c)) { S.cats.push(c); changed = true; } });
-      (ft.cards || []).forEach(c => { const id = 'card-' + c.id; if (S.imported.includes(id)) return; S.imported.push(id); S.cards.push({ id: c.id, name: c.name, close: c.close, due: c.due }); changed = true; });
-      (ft.expenses || []).forEach(e => { const id = 'exp-' + e.id; if (S.imported.includes(id)) return; S.imported.push(id); S.expenses.push(Object.assign({ method: 'Cartão' }, e)); changed = true; });
+      S.cardAlias = S.cardAlias || {};
+      const cid = id => S.cardAlias[id] || id;
+      (ft.cards || []).forEach(c => {
+        const id = 'card-' + c.id;
+        const ex = S.cards.find(x => x.id !== c.id && x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
+        if (ex) { S.cardAlias[c.id] = ex.id; if (!S.imported.includes(id)) { ex.close = c.close; ex.due = c.due; S.imported.push(id); changed = true; } return; }
+        if (S.imported.includes(id)) return; S.imported.push(id); S.cards.push({ id: c.id, name: c.name, close: c.close, due: c.due }); changed = true;
+      });
+      (ft.expenses || []).forEach(e => { const id = 'exp-' + e.id; if (S.imported.includes(id)) return; S.imported.push(id); S.expenses.push(Object.assign({ method: 'Cartão' }, e, { card: cid(e.card) })); changed = true; });
       (ft.updates || []).forEach(u => { const e = S.expenses.find(x => x.id === u.id); if (e && Object.keys(u).some(k => e[k] !== u[k])) { Object.assign(e, u); changed = true; } });
-      (ft.faturas || []).forEach(f => { const id = 'fatura-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.manualInv.push({ id: f.id, card: f.card, value: f.value, due: f.due }); changed = true; });
+      (ft.faturas || []).forEach(f => { const id = 'fatura-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.manualInv.push({ id: f.id, card: cid(f.card), value: f.value, due: f.due }); changed = true; });
     }
     if (av) {
       if (av.profile && !S.profile.birth) { S.profile = Object.assign(S.profile, av.profile); changed = true; }
