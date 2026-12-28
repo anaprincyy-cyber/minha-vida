@@ -309,7 +309,7 @@ function pageMais() {
 }
 function pageConfig() {
   let h = `<div class="card"><h2>Meus cartões</h2>${S.cards.map(c => `<div class="row"><span>${esc(c.name)} <span class="sm">fecha ${c.close} · vence ${c.due}</span></span><button class="del" data-act="delC" data-id="${c.id}">✕</button></div>`).join('')}
-    <form data-form="card"><input name="name" placeholder="Nome do cartão" required><div class="grid"><input name="close" type="number" min="1" max="31" placeholder="Dia que fecha" required><input name="due" type="number" min="1" max="31" placeholder="Dia que vence" required></div><button class="alt">Adicionar cartão</button></form></div>
+    <form data-form="card"><input name="name" placeholder="Nome do cartão" required><div class="grid"><div><label>Fecha em</label><input name="close" type="date" required></div><div><label>Vence em</label><input name="due" type="date" required></div></div><div class="sm">Escolha uma data qualquer com o dia certo (ex.: dia 9 de qualquer mês). O app usa só o dia, todo mês.</div><button class="alt">Adicionar cartão</button></form></div>
     <div class="card"><h2>Metas</h2><form data-form="goals"><label>Quanto quero guardar por mês (R$)</label><input name="save" inputmode="decimal" value="${S.saveGoal || ''}"><label>Orçamento de presentes no ano (R$)</label><input name="gift" inputmode="decimal" value="${S.giftBudgetYear || ''}"><button class="alt">Salvar</button></form></div>
     <div class="card"><h2>Categorias</h2>${S.cats.map(c => `<span class="tag">${esc(c)}</span> `).join('')}<form data-form="cat"><input name="name" placeholder="Nova categoria"><button class="alt">Adicionar</button></form></div>
     <div class="card"><h2>Lembretes</h2><button class="alt" data-act="notif">Ativar notificações do celular</button><p class="sm">O app também avisa dentro dele (faixa amarela no Início).</p></div>
@@ -347,7 +347,7 @@ const FORMS = {
   profile: f => { S.profile = Object.assign(S.profile, { sex: f.sex, birth: f.birth, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }); },
   weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
   fatura: f => S.manualInv.push({ id: uid(), card: f.card, value: num(f.value), due: f.due }),
-  card: f => S.cards.push({ id: uid(), name: f.name, close: +f.close, due: +f.due }),
+  card: f => S.cards.push({ id: uid(), name: f.name, close: new Date(f.close + 'T00:00').getDate(), due: new Date(f.due + 'T00:00').getDate() }),
   goals: f => { S.saveGoal = num(f.save); S.giftBudgetYear = num(f.gift); },
   cat: f => { if (f.name) S.cats.push(f.name); }
 };
