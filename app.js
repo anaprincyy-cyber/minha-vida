@@ -2,7 +2,7 @@
 /* ===== Estado ===== */
 const KEY = 'minhaVida.v1';
 const DEF = {
-  cards: [], expenses: [], incomes: [], saved: [],
+  cards: [], manualInv: [], expenses: [], incomes: [], saved: [],
   cats: ['Estudos','Medicamentos','Restaurante','Vestuário','Lazer','Mercado','Moradia','Transporte','Contas e boletos','Presentes','Saúde','Beleza','Assinaturas','Outros'],
   saveGoal: 0, giftBudgetYear: 0,
   wishes: [], trips: [], bdays: [], diary: {}, grat: {},
@@ -93,7 +93,7 @@ function pie(items) {
     else s += `<path d="M0 0 L${100 * Math.cos(a)} ${100 * Math.sin(a)} A100 100 0 ${big} 1 ${100 * Math.cos(b)} ${100 * Math.sin(b)}Z" fill="${COLORS[i % 14]}"/>`;
     a = b;
   });
-  s += '<circle r="52" fill="#fff"/></svg>';
+  s += '<circle r="52" fill="#ffe9f2"/></svg>';
   return s + items.map((it, i) => `<div class="row"><span><span style="color:${COLORS[i % 14]}">●</span> ${esc(it[0])}</span><span>${money(it[1])} <span class="sm">${Math.round(it[1] / tot * 100)}%</span></span></div>`).join('');
 }
 function lineChart(pts, goal) {
@@ -117,11 +117,17 @@ function pageHome() {
   if (!(S.grat[t] || []).some(x => x)) h += `<div class="banner">🌸 Você ainda não escreveu sua gratidão de hoje. <a href="#diario">Escrever agora</a></div>`;
   upcomingBdays(30).forEach(b => h += `<div class="banner">🎂 ${esc(b.name)} faz aniversário ${b.days === 0 ? 'HOJE' : 'em ' + b.days + ' dia(s)'}. <a href="#aniversarios">Planejar presente</a></div>`);
   h += `<div class="card"><h2>${monthName(k)}</h2><div class="grid"><div><div class="sm">Entrou</div><div class="big ok">${money(mt.inc)}</div></div><div><div class="sm">Saiu</div><div class="big bad">${money(mt.out)}</div></div></div><div class="sm" style="margin-top:6px">Saldo do mês: <b>${money(mt.inc - mt.out)}</b></div></div>`;
-  h += `<div class="card"><h2>💳 Faturas previstas</h2>`;
-  if (!S.cards.length) h += `<p class="sm">Cadastre seus cartões em Mais → Configurações.</p>`;
+  h += `<div class="card"><h2>💳 Faturas dos cartões</h2>`;
+  const fat = S.manualInv.filter(f => f.due >= t).sort((a, b) => a.due.localeCompare(b.due));
+  fat.forEach(f => { const c = S.cards.find(x => x.id === f.card); h += `<div class="row"><span>${esc(c ? c.name : 'Cartão')} <span class="sm">vence ${brDate(f.due)}</span></span><span><b>${money(f.value)}</b> <button class="del" data-act="delF" data-id="${f.id}">✕</button></span></div>`; });
+  if (fat.length) h += `<div class="row"><span><b>Total a pagar</b></span><b class="bad">${money(sum(fat.map(f => f.value)))}</b></div>`;
+  else h += `<p class="sm">Nenhuma fatura cadastrada.</p>`;
+  h += S.cards.length
+    ? `<details><summary>➕ Cadastrar valor total da fatura</summary><form data-form="fatura"><select name="card">${S.cards.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><input name="value" inputmode="decimal" placeholder="Valor total da fatura (R$)" required><label>Vencimento</label><input name="due" type="date" required><button>Salvar fatura</button></form></details>`
+    : `<p class="sm">Primeiro cadastre seus cartões em Mais → Configurações.</p>`;
   S.cards.forEach(c => {
     const inv = invoices(c), cur = invIdx(c, t, 0);
-    [cur, cur + 1].forEach((i, n) => h += `<div class="row"><span>${esc(c.name)} <span class="sm">${n ? 'próxima' : 'atual'} · ${invLabel(c, i)}</span></span><b>${money(inv[i] || 0)}</b></div>`);
+    [cur, cur + 1].filter(i => inv[i]).forEach((i, n) => h += `<div class="row"><span>${esc(c.name)} <span class="sm">gastos lançados · ${invLabel(c, i)}</span></span><b>${money(inv[i])}</b></div>`);
   });
   h += '</div>';
   if (S.saveGoal) { const p = Math.min(100, totalSaved() / S.saveGoal * 100); const mSaved = sum(S.saved.filter(s => mkey(s.date) === k).map(s => s.value)); h += `<div class="card"><h2>🐷 Poupança do mês</h2><div class="bar"><i style="width:${Math.min(100, mSaved / S.saveGoal * 100)}%"></i></div><div class="sm">Guardado este mês: ${money(mSaved)} de ${money(S.saveGoal)} · <a href="#poupanca">guardar</a></div></div>`; }
@@ -133,7 +139,7 @@ function pageHome() {
 function dayCalories(d) {
   const eaten = sum(S.meals.filter(m => m.date === d).map(m => m.kcal)), burned = sum(S.workouts.filter(w => w.date === d).map(workoutKcal)), b = Math.round(bmr());
   return `<div class="grid"><div><div class="sm">Comi</div><b>${Math.round(eaten)} kcal</b></div><div><div class="sm">Treino (aprox.)</div><b>${burned} kcal</b></div></div>` +
-    (b ? `<div class="sm" style="margin-top:6px">Gasto basal estimado: ${b} kcal · saldo do dia: <b class="${eaten - burned - b > 0 ? 'bad' : 'ok'}">${Math.round(eaten - burned - b)} kcal</b></div>` : `<div class="sm">Preencha idade, altura e peso em Saúde pra ver o saldo.</div>`);
+    (b ? `<div class="sm" style="margin-top:6px">Gasto basal estimado: ${b} kcal · saldo do dia: <b class="${eaten - burned - b > 0 ? 'bad' : 'ok'}">${Math.round(eaten - burned - b)} kcal</b></div>` : `<div class="sm">Preencha nascimento, altura e peso em Saúde pra ver o saldo.</div>`);
 }
 
 function pageGastos() {
@@ -176,7 +182,7 @@ function researchFor(name) {
   return S.research.filter(r => r.for && (n.includes(r.for.toLowerCase()) || r.for.toLowerCase().includes(n)));
 }
 function researchHtml(name) {
-  return researchFor(name).map(r => `<div class="card" style="background:#fff0f6"><b>🔎 ${esc(r.title || r.for)}</b> <span class="sm">${esc(r.date || '')}</span>${(r.options || []).map(o => `<div class="row"><span>${esc(o.store || '')}<br><span class="sm">${esc(o.note || '')}</span></span><span><b>${o.price ? money(o.price) : ''}</b> ${o.link ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">abrir</a>` : ''}</span></div>`).join('')}${r.best ? `<p><b>Melhor custo-benefício:</b> ${esc(r.best)}</p>` : ''}</div>`).join('');
+  return researchFor(name).map(r => `<div class="card" style="background:#fff4f9"><b>🔎 ${esc(r.title || r.for)}</b> <span class="sm">${esc(r.date || '')}</span>${(r.options || []).map(o => `<div class="row"><span>${esc(o.store || '')}<br><span class="sm">${esc(o.note || '')}</span></span><span><b>${o.price ? money(o.price) : ''}</b> ${o.link ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">abrir</a>` : ''}</span></div>`).join('')}${r.best ? `<p><b>Melhor custo-benefício:</b> ${esc(r.best)}</p>` : ''}</div>`).join('');
 }
 function copyReq(kind, name, extra) {
   return `Claude, pesquisa na internet ${kind} "${name}" ${extra}. Me dê opções com preço, loja e link, compare o custo-benefício, diga qual é a melhor e grave no arquivo pesquisas.json do meu app (pasta meu-app-pessoal).`;
@@ -340,6 +346,7 @@ const FORMS = {
   food: f => S.customFoods.push({ name: f.name, kcal: +f.kcal }),
   profile: f => { S.profile = Object.assign(S.profile, { sex: f.sex, birth: f.birth, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }); },
   weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
+  fatura: f => S.manualInv.push({ id: uid(), card: f.card, value: num(f.value), due: f.due }),
   card: f => S.cards.push({ id: uid(), name: f.name, close: +f.close, due: +f.due }),
   goals: f => { S.saveGoal = num(f.save); S.giftBudgetYear = num(f.gift); },
   cat: f => { if (f.name) S.cats.push(f.name); }
@@ -355,7 +362,7 @@ document.addEventListener('submit', e => {
 const del = (arr, id) => { const i = S[arr].findIndex(x => x.id === id); if (i >= 0) S[arr].splice(i, 1); };
 const copy = t => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => alert('Pedido copiado! Cole no Claude Code.'), () => prompt('Copie este pedido:', t)); };
 const ACTS = {
-  delE: id => del('expenses', id), delI: id => del('incomes', id), delS: id => del('saved', id), delW: id => del('workouts', id), delM: id => del('meals', id), delK: id => del('weights', id), delB: id => del('bdays', id), delC: id => del('cards', id), delT: id => del('trips', id),
+  delF: id => del('manualInv', id), delE: id => del('expenses', id), delI: id => del('incomes', id), delS: id => del('saved', id), delW: id => del('workouts', id), delM: id => del('meals', id), delK: id => del('weights', id), delB: id => del('bdays', id), delC: id => del('cards', id), delT: id => del('trips', id),
   wBuy: id => { S.wishes.find(w => w.id === id).status = 'comprei'; },
   wDrop: id => { S.wishes.find(w => w.id === id).status = 'desisti'; },
   htab: (id, el) => { ui.health = el.dataset.t; },
