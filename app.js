@@ -222,13 +222,41 @@ function pageGastos() {
   return h;
 }
 
-function pageGraficos() {
-  const k = mkey(today()), by = {};
-  S.expenses.filter(e => mkey(e.date) === k).forEach(e => by[e.cat] = (by[e.cat] || 0) + e.value);
-  const items = Object.entries(by).sort((a, b) => b[1] - a[1]);
-  return `<div class="card"><h2>Entradas x saídas (6 meses)</h2>${barChart()}</div><div class="card"><h2>Gastos por categoria em ${monthName(k)}</h2>${pie(items)}</div>`;
+function catsOfMonth(k, real) {
+  const by = {};
+  monthItems(k).filter(x => x.t === 'out' && (!real || x.done)).forEach(x => {
+    if (x.inv) {
+      const lines = invoiceLines(x.card, x.idx); let got = 0;
+      lines.forEach(l => { by[l.cat] = (by[l.cat] || 0) + l.amt; got += l.amt; });
+      if (x.value - got > 0.05) by['Outros'] = (by['Outros'] || 0) + (x.value - got);
+      else if (x.value - got < -0.05 && lines.length) { const r = x.value / got; lines.forEach(l => by[l.cat] -= l.amt * (1 - r)); }
+    } else by[x.cat || 'Contas e boletos'] = (by[x.cat || 'Contas e boletos'] || 0) + x.value;
+  });
+  return Object.entries(by).filter(e => e[1] > 0.005).sort((a, b) => b[1] - a[1]);
 }
-
+function barChart2(k) {
+  const [y, m] = k.split('-').map(Number), ms = [-2, -1, 0, 1, 2].map(n => { const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; });
+  const data = ms.map(x => contasSummary(x)), mx = Math.max(1, ...data.flatMap(d => [d.inAll, d.outAll]));
+  let s = '<svg viewBox="0 0 320 170">';
+  data.forEach((d, i) => {
+    const x0 = 10 + i * 62, bars = [[d.inAll, '#a9e0b8'], [d.inDone, '#2f9e44'], [d.outAll, '#f5a3c0'], [d.outDone, '#d6336c']];
+    bars.forEach((b, j) => { const h = b[0] / mx * 120; s += `<rect x="${x0 + j * 12}" y="${130 - h}" width="11" height="${h}" fill="${b[1]}" rx="2"/>`; });
+    s += `<text x="${x0 + 24}" y="148" font-size="10" text-anchor="middle" font-weight="${ms[i] === k ? 700 : 400}" fill="${ms[i] === k ? '#7b2cbf' : '#868e96'}">${monthName(ms[i])}</text>`;
+  });
+  return s + '</svg><div class="sm"><span style="color:#a9e0b8">■</span> vou receber <span class="ok">■</span> recebi &nbsp; <span style="color:#f5a3c0">■</span> vou pagar <span style="color:#d6336c">■</span> paguei</div>';
+}
+function pageGraficos() {
+  const k = cm(), real = ui.gm === 'real', s = contasSummary(k), items = catsOfMonth(k, real);
+  return monthNav() + `<div class="card"><h2>Previsto x real</h2>${barChart2(k)}</div>
+  <div class="card"><h2>${monthName(k)}</h2>
+    <div class="row"><span>Previsto receber / pagar</span><b><span class="ok">${money(s.inAll)}</span> / <span class="bad">${money(s.outAll)}</span></b></div>
+    <div class="row"><span>Real: recebi / paguei</span><b><span class="ok">${money(s.inDone)}</span> / <span class="bad">${money(s.outDone)}</span></b></div>
+    <div class="row"><span><b>Saldo previsto</b></span><b>${money(s.inAll - s.outAll)}</b></div>
+    <div class="row"><span><b>Saldo real</b></span><b>${money(s.inDone - s.outDone)}</b></div>
+    <div class="sm">O real é o que você marcou como pago ou recebido (✅). No fim do mês, confira se tudo foi marcado.</div></div>
+  <div class="seg"><button class="${real ? '' : 'on'}" data-act="gmode" data-m="prev">Previsto</button><button class="${real ? 'on' : ''}" data-act="gmode" data-m="real">Real (já paguei)</button></div>
+  <div class="card"><h2>Gastos por categoria em ${monthName(k)} (${real ? 'real' : 'previsto'})</h2>${pie(items)}</div>`;
+}
 function pagePoupanca() {
   const k = mkey(today()), m = sum(S.saved.filter(s => mkey(s.date) === k).map(s => s.value));
   return `<div class="card"><h2>Meta mensal: ${money(S.saveGoal)}</h2><div class="bar"><i style="width:${S.saveGoal ? Math.min(100, m / S.saveGoal * 100) : 0}%"></i></div><div class="sm">Guardado este mês: ${money(m)} · total guardado: ${money(totalSaved())}</div>
@@ -558,6 +586,7 @@ const ACTS = {
   bstat: (id, el) => { const b = S.books.find(x => x.id === id); b.status = el.dataset.s; if (b.status === 'lido') { const n = parseInt(prompt('Que nota você dá pra este livro (1 a 5)?', '5')); if (n >= 1 && n <= 5) b.rating = n; b.finished = today(); if (b.pages) b.page = b.pages; } if (b.status === 'lendo' && !b.started) b.started = today(); },
   mstat: (id, el) => { const m = S.movies.find(x => x.id === id); m.status = 'assistido'; m.date = today(); const n = parseInt(prompt('Que nota você dá pra este filme (1 a 5)?', '5')); if (n >= 1 && n <= 5) m.rating = n; },
   delX: id => del('fixed', id),
+  gmode: (id, el) => { ui.gm = el.dataset.m; },
   cmPrev: () => { shiftMonth(-1); }, cmNext: () => { shiftMonth(1); },
   tg: id => toggleCheck(id),
   editV: id => { const it = monthItems(cm()).find(x => x.key === id); const v = prompt('Valor deste mês (R$):', String(it.value).replace('.', ',')); if (v === null) return true; const c = S.checks[id] = S.checks[id] || {}; c.value = num(v); const e = S.expenses.find(x => x.id === 'chk-' + id) || S.incomes.find(x => x.id === 'chk-' + id); if (e) e.value = c.value; },
