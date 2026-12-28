@@ -42,7 +42,11 @@ function invoices(card) {
   const map = {};
   S.expenses.filter(e => e.method === 'Cartão' && e.card === card.id).forEach(e => {
     const n = e.inst || 1;
-    for (let k = 0; k < n; k++) { const i = invIdx(card, e.date, k); map[i] = (map[i] || 0) + e.value / n; }
+    for (let k = 0; k < n; k++) {
+      const i = e.inv0 !== undefined ? e.inv0 + k : invIdx(card, e.date, k);
+      const amt = e.plan ? (e.plan[k] ?? e.per) : (e.per ?? e.value / n);
+      map[i] = (map[i] || 0) + amt;
+    }
   });
   return map;
 }
@@ -486,7 +490,13 @@ function autoImport() {
   const get = f => fetch(f + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
   S.imported = S.imported || [];
   let changed = false;
-  Promise.all([get('avaliacoes.json'), get('pesquisas.json')]).then(([av, pq]) => {
+  Promise.all([get('avaliacoes.json'), get('pesquisas.json'), get('faturas.json')]).then(([av, pq, ft]) => {
+    if (ft) {
+      (ft.cats || []).forEach(c => { if (!S.cats.includes(c)) { S.cats.push(c); changed = true; } });
+      (ft.cards || []).forEach(c => { const id = 'card-' + c.id; if (S.imported.includes(id)) return; S.imported.push(id); S.cards.push({ id: c.id, name: c.name, close: c.close, due: c.due }); changed = true; });
+      (ft.expenses || []).forEach(e => { const id = 'exp-' + e.id; if (S.imported.includes(id)) return; S.imported.push(id); S.expenses.push(Object.assign({ method: 'Cartão' }, e)); changed = true; });
+      (ft.faturas || []).forEach(f => { const id = 'fatura-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.manualInv.push({ id: f.id, card: f.card, value: f.value, due: f.due }); changed = true; });
+    }
     if (av) {
       if (av.profile && !S.profile.birth) { S.profile = Object.assign(S.profile, av.profile); changed = true; }
       (av.avaliacoes || []).forEach(a => {
