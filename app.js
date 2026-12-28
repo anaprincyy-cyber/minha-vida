@@ -19,7 +19,13 @@ const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const num = v => { const n = parseFloat(String(v).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? parseFloat(v) || 0 : n; };
+const num = v => {
+  if (typeof v === 'number') return v;
+  const s = String(v ?? '').trim();
+  if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) return parseFloat(s.replace(/\./g, '')) || 0;
+  return parseFloat(s) || 0;
+};
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => ymd(new Date());
@@ -63,7 +69,8 @@ const MET = { 'Musculação leve': 3.5, 'Musculação moderada': 5, 'Musculaçã
 const FOODS = { 'Arroz branco (4 col. sopa)': 160, 'Feijão (1 concha)': 100, 'Frango grelhado (100g)': 165, 'Carne bovina (100g)': 220, 'Ovo cozido (1)': 78, 'Ovo mexido (2)': 180, 'Pão francês (1)': 150, 'Pão de forma (2 fatias)': 130, 'Queijo (2 fatias)': 110, 'Presunto (2 fatias)': 50, 'Leite (1 copo)': 120, 'Iogurte natural (1)': 90, 'Café com açúcar': 30, 'Banana (1)': 90, 'Maçã (1)': 70, 'Mamão (1 fatia)': 45, 'Laranja (1)': 60, 'Salada (1 prato)': 40, 'Batata cozida (100g)': 85, 'Macarrão (1 prato)': 280, 'Pizza (1 fatia)': 285, 'Hambúrguer (1)': 450, 'Batata frita (porção)': 380, 'Refrigerante (lata)': 140, 'Suco natural (1 copo)': 110, 'Chocolate (30g)': 160, 'Bolo (1 fatia)': 300, 'Tapioca (1)': 170, 'Whey (1 dose)': 120, 'Castanhas (30g)': 190, 'Pasta de amendoim (1 col.)': 95, 'Aveia (2 col. sopa)': 70, 'Peixe grelhado (100g)': 130, 'Cerveja (lata)': 140, 'Vinho (taça)': 120 };
 const allFoods = () => Object.assign({}, FOODS, Object.fromEntries(S.customFoods.map(f => [f.name, f.kcal])));
 const curWeight = () => S.weights.length ? S.weights[S.weights.length - 1].kg : 0;
-function bmr() { const p = S.profile, w = curWeight(); if (!p.age || !p.height || !w) return 0; return 10 * w + 6.25 * p.height - 5 * p.age + (p.sex === 'M' ? 5 : -161); }
+function ageNow() { const b = S.profile.birth; if (!b) return S.profile.age || 0; const d = new Date(b + 'T00:00'), n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return a; }
+function bmr() { const p = S.profile, w = curWeight(), age = ageNow(); if (!age || !p.height || !w) return 0; return 10 * w + 6.25 * p.height - 5 * age + (p.sex === 'M' ? 5 : -161); }
 const workoutKcal = w => Math.round((MET[w.type] || 5) * (curWeight() || 70) * (w.min / 60));
 
 /* ===== Gráficos SVG ===== */
@@ -254,10 +261,10 @@ function pageSaude() {
     h += `<div class="card"><h2>Hoje</h2>${dayCalories(today())}${S.meals.filter(m => m.date === today()).map(m => `<div class="row"><span>${esc(m.meal)}: ${esc(m.food)} ×${m.qty}</span><span>${Math.round(m.kcal)} kcal <button class="del" data-act="delM" data-id="${m.id}">✕</button></span></div>`).join('')}</div>`;
   } else {
     const p = S.profile, w = curWeight();
-    h += `<div class="card"><h2>Meus dados</h2><form data-form="profile"><div class="grid"><select name="sex"><option value="F" ${p.sex === 'F' ? 'selected' : ''}>Mulher</option><option value="M" ${p.sex === 'M' ? 'selected' : ''}>Homem</option></select><input name="age" type="number" placeholder="Idade" value="${p.age || ''}"></div><div class="grid"><input name="height" type="number" placeholder="Altura (cm)" value="${p.height || ''}"><input name="goalKg" inputmode="decimal" placeholder="Peso meta (kg)" value="${p.goalKg || ''}"></div><label>Prazo desejado pra meta (opcional)</label><input name="goalDate" type="date" value="${p.goalDate || ''}"><button class="alt">Salvar</button></form></div>
+    h += `<div class="card"><h2>Meus dados</h2><form data-form="profile"><div class="grid"><select name="sex"><option value="F" ${p.sex === 'F' ? 'selected' : ''}>Mulher</option><option value="M" ${p.sex === 'M' ? 'selected' : ''}>Homem</option></select><div><input name="birth" type="date" value="${p.birth || ''}" title="Data de nascimento"><div class="sm">Nascimento${ageNow() ? ' · ' + ageNow() + ' anos' : ''}</div></div></div><div class="grid"><input name="height" type="number" placeholder="Altura (cm)" value="${p.height || ''}"><input name="goalKg" inputmode="decimal" placeholder="Peso meta (kg)" value="${p.goalKg || ''}"></div><label>Prazo desejado pra meta (opcional)</label><input name="goalDate" type="date" value="${p.goalDate || ''}"><button class="alt">Salvar</button></form></div>
     <div class="card"><h2>Registrar pesagem / avaliação</h2><form data-form="weight"><input name="date" type="date" value="${today()}"><div class="grid"><input name="kg" inputmode="decimal" placeholder="Peso (kg)" required><input name="fat" inputmode="decimal" placeholder="% gordura (opcional)"></div><input name="note" placeholder="Medidas ou observação da avaliação (opcional)"><button>Salvar</button></form></div>`;
     h += `<div class="card"><h2>Evolução</h2>${lineChart(S.weights.map(x => ({ x: x.date, y: x.kg })), p.goalKg)}${goalText()}</div>`;
-    h += `<div class="card"><h2>Histórico</h2>${S.weights.slice().reverse().map(x => `<div class="row"><span>${brDate(x.date)} <span class="sm">${x.fat ? x.fat + '% gord. ' : ''}${esc(x.note || '')}</span></span><span><b>${x.kg} kg</b> <button class="del" data-act="delK" data-id="${x.id}">✕</button></span></div>`).join('') || '<p class="sm">Sem pesagens.</p>'}</div>`;
+    h += `<div class="card"><h2>Histórico</h2>${S.weights.slice().reverse().map(x => `<div class="row"><span>${brDate(x.date)} <span class="sm">${x.fat ? x.fat + '% gord. ' : ''}${x.lean ? 'magra ' + x.lean + 'kg ' : ''}${esc(x.note || '')}</span>${x.m ? `<br><span class="sm">${Object.entries(x.m).map(([k, v]) => esc(k) + ' ' + esc(v)).join(' · ')}</span>` : ''}</span><span><b>${x.kg} kg</b> <button class="del" data-act="delK" data-id="${x.id}">✕</button></span></div>`).join('') || '<p class="sm">Sem pesagens.</p>'}</div>`;
   }
   return h;
 }
@@ -301,6 +308,7 @@ function pageConfig() {
     <div class="card"><h2>Categorias</h2>${S.cats.map(c => `<span class="tag">${esc(c)}</span> `).join('')}<form data-form="cat"><input name="name" placeholder="Nova categoria"><button class="alt">Adicionar</button></form></div>
     <div class="card"><h2>Lembretes</h2><button class="alt" data-act="notif">Ativar notificações do celular</button><p class="sm">O app também avisa dentro dele (faixa amarela no Início).</p></div>
     <div class="card"><h2>Pesquisas feitas pelo Claude</h2><button class="alt" data-act="impPesq">Importar pesquisas.json</button><p class="sm">Quando eu pesquisar preços, gravo o arquivo e você importa aqui.</p></div>
+    <div class="card"><h2>Avaliação física (MFIT)</h2><button class="alt" data-act="impAval">Importar avaliacoes.json</button><p class="sm">Quando você me mandar o print de uma avaliação nova, eu gero o arquivo e você importa aqui.</p></div>
     <div class="card"><h2>Backup</h2><div class="grid"><button data-act="export">Baixar backup</button><button class="alt" data-act="import">Restaurar backup</button></div><p class="sm">Seus dados ficam só neste aparelho. Baixe um backup de vez em quando.</p></div>`;
   return h;
 }
@@ -330,7 +338,7 @@ const FORMS = {
   workout: f => S.workouts.push({ id: uid(), date: f.date || today(), type: f.type, name: f.name, min: +f.min, load: f.load }),
   meal: f => { const kc = allFoods()[f.food] || 0, q = parseFloat(f.qty) || 1; S.meals.push({ id: uid(), date: f.date || today(), meal: f.meal, food: f.food, qty: q, kcal: kc * q }); },
   food: f => S.customFoods.push({ name: f.name, kcal: +f.kcal }),
-  profile: f => { S.profile = { sex: f.sex, age: +f.age, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }; },
+  profile: f => { S.profile = Object.assign(S.profile, { sex: f.sex, birth: f.birth, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }); },
   weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
   card: f => S.cards.push({ id: uid(), name: f.name, close: +f.close, due: +f.due }),
   goals: f => { S.saveGoal = num(f.save); S.giftBudgetYear = num(f.gift); },
@@ -358,7 +366,8 @@ const ACTS = {
   notif: () => { if (!('Notification' in window)) return alert('Este navegador não suporta notificações.'); Notification.requestPermission().then(p => alert(p === 'granted' ? 'Notificações ativadas.' : 'Notificações não permitidas.')); return true; },
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'backup-minha-vida-' + today() + '.json'; a.click(); return true; },
   import: () => { $('#fileBackup').click(); return true; },
-  impPesq: () => { $('#filePesq').click(); return true; }
+  impPesq: () => { $('#filePesq').click(); return true; },
+  impAval: () => { $('#fileAval').click(); return true; }
 };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || !ACTS[el.dataset.act] || ['TEXTAREA', 'INPUT'].includes(el.tagName)) return;
@@ -378,6 +387,23 @@ $('#fileBackup').onchange = e => { const f = e.target.files[0]; if (!f) return; 
 $('#filePesq').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   f.text().then(t => { try { const j = JSON.parse(t), arr = j.researches || j.pesquisas || [].concat(j); arr.forEach(r => { S.research = S.research.filter(x => !(x.for === r.for && x.date === r.date)); S.research.push(r); }); save(); render(); alert(arr.length + ' pesquisa(s) importada(s).'); } catch (x) { alert('Arquivo inválido.'); } });
+};
+
+$('#fileAval').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    try {
+      const j = JSON.parse(t); let n = 0;
+      if (j.profile) S.profile = Object.assign(S.profile, j.profile);
+      (j.avaliacoes || []).forEach(a => {
+        S.weights = S.weights.filter(w => w.date !== a.date);
+        S.weights.push({ id: uid(), date: a.date, kg: num(a.kg), fat: a.fat || '', lean: a.lean || '', note: a.note || '', m: a.medidas });
+        n++;
+      });
+      S.weights.sort((a, b) => a.date.localeCompare(b.date));
+      save(); render(); alert(n + ' avaliação(ões) importada(s).');
+    } catch (x) { alert('Arquivo inválido.'); }
+  });
 };
 
 /* ===== Início ===== */
