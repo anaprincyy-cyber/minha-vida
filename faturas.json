@@ -1,7 +1,8 @@
 {
   "cats": ["Anúncios e negócio"],
   "cards": [
-    { "id": "itau", "name": "Itaú Mastercard Black", "close": 25, "due": 1 }
+    { "id": "itau", "name": "Itaú Mastercard Black", "close": 25, "due": 1 },
+    { "id": "itau2", "name": "Itaú 2º cartão (virtual)", "close": 29, "due": 5 }
   ],
   "faturas": [
     { "id": "itau-2027-01", "card": "itau", "value": 3062.25, "due": "2027-01-01" }
@@ -30,6 +31,9 @@
     { "id": "itau-21", "date": "2026-12-05", "where": "Anthropic Claude (assinatura, com IOF)", "cat": "Assinaturas", "card": "itau", "inst": 1, "value": 120.6, "inv0": 24323 },
     { "id": "itau-22", "date": "2026-12-08", "where": "Google Ads", "cat": "Anúncios e negócio", "card": "itau", "inst": 1, "value": 50, "inv0": 24323 },
     { "id": "itau-23", "date": "2026-12-09", "where": "Google Ads", "cat": "Anúncios e negócio", "card": "itau", "inst": 1, "value": 200, "inv0": 24323 },
-    { "id": "itau-24", "date": "2026-12-09", "where": "Google Ads", "cat": "Anúncios e negócio", "card": "itau", "inst": 1, "value": 400, "inv0": 24323 }
+    { "id": "itau-24", "date": "2026-12-09", "where": "Google Ads", "cat": "Anúncios e negócio", "card": "itau", "inst": 1, "value": 400, "inv0": 24323 },
+    { "id": "itau2-1", "date": "2026-12-06", "where": "Spotify", "cat": "Assinaturas", "card": "itau2", "inst": 1, "value": 31.9, "inv0": 24323 },
+    { "id": "itau2-2", "date": "2026-01-30", "where": "International School 11/11", "cat": "Estudos", "card": "itau2", "inst": 11, "per": 83.83, "value": 922.13, "inv0": 24313 },
+    { "id": "itau2-3", "date": "2026-01-30", "where": "Pró Século 11/11", "cat": "Outros", "card": "itau2", "inst": 11, "per": 26.9, "value": 295.9, "inv0": 24313 }
   ]
 }
