@@ -89,7 +89,7 @@ function barChart() {
   return s + '</svg><div class="sm"><span class="ok">■</span> entrou &nbsp; <span style="color:#d6336c">■</span> saiu</div>';
 }
 const COLORS = ['#d6336c', '#f783ac', '#9c36b5', '#4263eb', '#1c7ed6', '#0ca678', '#74b816', '#f59f00', '#e8590c', '#868e96', '#c2255c', '#5f3dc4', '#0b7285', '#a61e4d'];
-function pie(items) {
+function pie(items, sel) {
   const tot = sum(items.map(i => i[1])); if (!tot) return '<p class="sm">Sem gastos neste mês ainda.</p>';
   let a = -Math.PI / 2, s = '<svg viewBox="-110 -110 220 220" width="220">';
   items.forEach((it, i) => {
@@ -99,7 +99,7 @@ function pie(items) {
     a = b;
   });
   s += '<circle r="52" fill="#ffe9f2"/></svg>';
-  return s + items.map((it, i) => `<div class="row"><span><span style="color:${COLORS[i % 14]}">●</span> ${esc(it[0])}</span><span>${money(it[1])} <span class="sm">${Math.round(it[1] / tot * 100)}%</span></span></div>`).join('');
+  return s + items.map((it, i) => `<div class="row" ${sel === undefined ? '' : `data-act="gcat" data-id="${esc(it[0])}" style="cursor:pointer;${sel === it[0] ? 'background:#f3e6fb;border-radius:8px;' : ''}"`}><span><span style="color:${COLORS[i % 14]}">●</span> ${esc(it[0])}${sel === undefined ? '' : (sel === it[0] ? ' ▾' : ' ▸')}</span><span>${money(it[1])} <span class="sm">${Math.round(it[1] / tot * 100)}%</span></span></div>`).join('');
 }
 function lineChart(pts, goal) {
   if (pts.length < 2) return '<p class="sm">Registre pelo menos 2 pesagens pra ver o gráfico.</p>';
@@ -222,19 +222,21 @@ function pageGastos() {
   return h;
 }
 
-function catsOfMonth(k, real) {
-  const by = {};
+function catDetail(k, real) {
+  const by = {}, add = (c, name, sub, v) => (by[c] = by[c] || []).push({ name, sub, v });
   monthItems(k).filter(x => x.t === 'out' && (!real || x.done)).forEach(x => {
     if (x.inv) {
-      const lines = invoiceLines(x.card, x.idx); let got = 0;
-      lines.forEach(l => { by[l.cat] = (by[l.cat] || 0) + l.amt; got += l.amt; });
-      if (x.value - got > 0.05) by['Outros'] = (by['Outros'] || 0) + (x.value - got);
-      else if (x.value - got < -0.05 && lines.length) { const r = x.value / got; lines.forEach(l => by[l.cat] -= l.amt * (1 - r)); }
-    } else by[x.cat || 'Contas e boletos'] = (by[x.cat || 'Contas e boletos'] || 0) + x.value;
+      const lines = invoiceLines(x.card, x.idx), got = sum(lines.map(l => l.amt)), r = got > 0.05 && x.value < got - 0.05 ? x.value / got : 1;
+      lines.forEach(l => add(l.cat, l.where, `${x.card.name} · ${brDate(l.date)}${l.n > 1 ? ' · parcela ' + l.k + ' de ' + l.n : ''}`, l.amt * r));
+      if (x.value - got > 0.05) add('Outros', 'Fatura ' + x.card.name + ' (sem detalhe das compras)', 'diferença do total da fatura', x.value - got);
+    } else add(x.cat || 'Contas e boletos', x.name, `conta fixa · dia ${pad(x.day)}`, x.value);
   });
-  return Object.entries(by).filter(e => e[1] > 0.005).sort((a, b) => b[1] - a[1]);
+  return by;
 }
-function barChart2(k) {
+function catsOfMonth(k, real) {
+  const by = catDetail(k, real);
+  return Object.entries(by).map(([c, a]) => [c, sum(a.map(i => i.v))]).filter(e => e[1] > 0.005).sort((a, b) => b[1] - a[1]);
+}function barChart2(k) {
   const [y, m] = k.split('-').map(Number), ms = [-2, -1, 0, 1, 2].map(n => { const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; });
   const data = ms.map(x => contasSummary(x)), mx = Math.max(1, ...data.flatMap(d => [d.inAll, d.outAll]));
   let s = '<svg viewBox="0 0 320 170">';
@@ -244,6 +246,11 @@ function barChart2(k) {
     s += `<text x="${x0 + 24}" y="148" font-size="10" text-anchor="middle" font-weight="${ms[i] === k ? 700 : 400}" fill="${ms[i] === k ? '#7b2cbf' : '#868e96'}">${monthName(ms[i])}</text>`;
   });
   return s + '</svg><div class="sm"><span style="color:#a9e0b8">■</span> vou receber <span class="ok">■</span> recebi &nbsp; <span style="color:#f5a3c0">■</span> vou pagar <span style="color:#d6336c">■</span> paguei</div>';
+}
+function gcatCard(k, real) {
+  const c = ui.gc, list = c ? (catDetail(k, real)[c] || []).slice().sort((a, b) => b.v - a.v) : [];
+  if (!c || !list.length) return '';
+  return `<div class="card"><h2>${esc(c)}: de onde vem</h2>${list.map(i => `<div class="row"><span>${esc(i.name)}<br><span class="sm">${esc(i.sub)}</span></span><b>${money(i.v)}</b></div>`).join('')}<div class="row"><span><b>Total</b></span><b>${money(sum(list.map(i => i.v)))}</b></div></div>`;
 }
 function pageGraficos() {
   const k = cm(), real = ui.gm === 'real', s = contasSummary(k), items = catsOfMonth(k, real);
@@ -255,7 +262,7 @@ function pageGraficos() {
     <div class="row"><span><b>Saldo real</b></span><b>${money(s.inDone - s.outDone)}</b></div>
     <div class="sm">O real é o que você marcou como pago ou recebido (✅). No fim do mês, confira se tudo foi marcado.</div></div>
   <div class="seg"><button class="${real ? '' : 'on'}" data-act="gmode" data-m="prev">Previsto</button><button class="${real ? 'on' : ''}" data-act="gmode" data-m="real">Real (já paguei)</button></div>
-  <div class="card"><h2>Gastos por categoria em ${monthName(k)} (${real ? 'real' : 'previsto'})</h2>${pie(items)}</div>`;
+  <div class="card"><h2>Gastos por categoria em ${monthName(k)} (${real ? 'real' : 'previsto'})</h2>${pie(items, ui.gc || null)}<div class="sm">Toque numa categoria para ver de onde vem o valor.</div></div>${gcatCard(k, real)}`;
 }
 function pagePoupanca() {
   const k = mkey(today()), m = sum(S.saved.filter(s => mkey(s.date) === k).map(s => s.value));
@@ -586,6 +593,7 @@ const ACTS = {
   bstat: (id, el) => { const b = S.books.find(x => x.id === id); b.status = el.dataset.s; if (b.status === 'lido') { const n = parseInt(prompt('Que nota você dá pra este livro (1 a 5)?', '5')); if (n >= 1 && n <= 5) b.rating = n; b.finished = today(); if (b.pages) b.page = b.pages; } if (b.status === 'lendo' && !b.started) b.started = today(); },
   mstat: (id, el) => { const m = S.movies.find(x => x.id === id); m.status = 'assistido'; m.date = today(); const n = parseInt(prompt('Que nota você dá pra este filme (1 a 5)?', '5')); if (n >= 1 && n <= 5) m.rating = n; },
   delX: id => del('fixed', id),
+  gcat: id => { ui.gc = ui.gc === id ? null : id; },
   gmode: (id, el) => { ui.gm = el.dataset.m; },
   cmPrev: () => { shiftMonth(-1); }, cmNext: () => { shiftMonth(1); },
   tg: id => toggleCheck(id),
