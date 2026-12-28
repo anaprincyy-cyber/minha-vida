@@ -415,7 +415,8 @@ function monthItems(k) {
   S.fixed.forEach(f => {
     if ((f.only && f.only !== k) || (f.from && k < f.from)) return;
     const key = f.id + '|' + k, c = S.checks[key] || {};
-    items.push({ key, t: f.type, name: f.name, value: c.value ?? f.value, day: dayOf(f, k), done: !!c.done, cat: f.cat, fixed: f });
+    const pm = f.prevMonth ? (() => { const [yy, mm] = k.split('-').map(Number), d = new Date(yy, mm - 1, 0); return ' ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1); })() : '';
+    items.push({ key, t: f.type, name: f.name + pm, value: c.value ?? f.value, day: dayOf(f, k), done: !!c.done, cat: f.cat, fixed: f });
   });
   cardBills(k).forEach(b => items.push(b));
   return items.sort((a, b) => a.day - b.day);
@@ -663,7 +664,7 @@ function autoImport() {
   Promise.all([get('avaliacoes.json'), get('pesquisas.json'), get('faturas.json'), get('fixos.json')]).then(([av, pq, ft, fx]) => {
     if (fx) {
       (fx.fixed || []).forEach(f => { const id = 'fixo-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.fixed.push(f); changed = true; });
-      (fx.updates || []).forEach((u, i) => { const id = 'fixo-upd-' + (u.n || i); if (S.imported.includes(id)) return; S.imported.push(id); const x = S.fixed.find(y => y.id === u.id); if (x) Object.assign(x, u.set); changed = true; });
+      (fx.updates || []).forEach((u, i) => { const id = 'fixo-upd-' + (u.n || i); if (S.imported.includes(id)) return; S.imported.push(id); if (u.del) S.fixed = S.fixed.filter(y => y.id !== u.id); else { const x = S.fixed.find(y => y.id === u.id); if (x) Object.assign(x, u.set); } changed = true; });
     }
     if (ft) {
       (ft.cats || []).forEach(c => { if (!S.cats.includes(c)) { S.cats.push(c); changed = true; } });
