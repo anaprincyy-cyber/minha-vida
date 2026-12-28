@@ -39,3 +39,6 @@ svg{max-width:100%}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .menu a{background:var(--card);border-radius:var(--r);padding:18px;text-align:center;text-decoration:none;color:var(--t);box-shadow:0 1px 4px #7b2cbf33;font-weight:800}
 .menu a b{display:block;font-size:28px;font-weight:400}
+.tile{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:10px;box-shadow:0 1px 4px #7b2cbf33;text-decoration:none;color:var(--t);font-weight:800}
+.tile b{font-size:18px;white-space:nowrap}
+.seg button{flex:1;width:auto}
