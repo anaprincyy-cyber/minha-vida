@@ -495,6 +495,7 @@ function autoImport() {
       (ft.cats || []).forEach(c => { if (!S.cats.includes(c)) { S.cats.push(c); changed = true; } });
       (ft.cards || []).forEach(c => { const id = 'card-' + c.id; if (S.imported.includes(id)) return; S.imported.push(id); S.cards.push({ id: c.id, name: c.name, close: c.close, due: c.due }); changed = true; });
       (ft.expenses || []).forEach(e => { const id = 'exp-' + e.id; if (S.imported.includes(id)) return; S.imported.push(id); S.expenses.push(Object.assign({ method: 'Cartão' }, e)); changed = true; });
+      (ft.updates || []).forEach(u => { const e = S.expenses.find(x => x.id === u.id); if (e && Object.keys(u).some(k => e[k] !== u[k])) { Object.assign(e, u); changed = true; } });
       (ft.faturas || []).forEach(f => { const id = 'fatura-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.manualInv.push({ id: f.id, card: f.card, value: f.value, due: f.due }); changed = true; });
     }
     if (av) {
