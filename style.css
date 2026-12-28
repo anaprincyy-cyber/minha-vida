@@ -42,3 +42,13 @@ svg{max-width:100%}
 .tile{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:10px;box-shadow:0 1px 4px #7b2cbf33;text-decoration:none;color:var(--t);font-weight:800}
 .tile b{font-size:18px;white-space:nowrap}
 .seg button{flex:1;width:auto}
+header{display:flex;justify-content:space-between;align-items:center}
+.hbtns{display:flex;gap:4px}
+.hbtns button{width:auto;background:transparent;border:0;font-size:22px;padding:4px 8px;margin:0}
+#lock{position:fixed;inset:0;background:var(--p);z-index:99;display:flex;align-items:center;justify-content:center;padding:24px}
+.lockbox{width:100%;max-width:340px;text-align:center;color:#fff}
+.lockbox h2{margin:4px 0 8px;color:#fff}
+#lockmsg{color:#e9dcf7;margin-bottom:10px;font-size:14px}
+.lockbox input{text-align:center;font-size:22px;letter-spacing:6px}
+.lockbox button{background:#fff;color:var(--p)}
+.lockbox button.alt{background:transparent;color:#fff;border:1px solid #e9dcf7}

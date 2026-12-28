@@ -7,7 +7,8 @@ const DEF = {
   saveGoal: 0, giftBudgetYear: 0,
   wishes: [], trips: [], bdays: [], diary: {}, grat: {}, books: [], movies: [],
   workouts: [], meals: [], customFoods: [], weights: [], research: [],
-  profile: { sex: 'F', age: 0, height: 0, goalKg: 0, goalDate: '' }, remindedOn: ''
+  profile: { sex: 'F', age: 0, height: 0, goalKg: 0, goalDate: '' }, remindedOn: '',
+  hide: false, lock: { cred: '', pin: '', salt: '' }
 };
 let S;
 try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = JSON.parse(JSON.stringify(DEF)); }
@@ -18,7 +19,7 @@ const ui = { health: 'treino', page: 'home', day: null };
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const money = v => S.hide ? 'R$ ••••' : Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const num = v => {
   if (typeof v === 'number') return v;
   const s = String(v ?? '').trim();
@@ -204,17 +205,17 @@ function pageGastos() {
   const opts = (a, v) => a.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const cardOpts = S.cards.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   let h = `<div class="card"><h2>Lançar gasto</h2><form data-form="expense">
-    <input name="value" inputmode="decimal" placeholder="Valor (R$)" required>
+    <input name="value" inputmode="decimal" placeholder="Valor TOTAL da compra (R$)" required>
     <input name="where" placeholder="Onde gastou?" required>
     <select name="cat">${opts(S.cats)}</select>
     <select name="method" id="method">${opts(['Cartão', 'Pix', 'Boleto', 'Dinheiro', 'Débito'])}</select>
-    <div id="cardbox"><select name="card">${cardOpts || '<option value="">(cadastre um cartão em Configurações)</option>'}</select><input name="inst" type="number" min="1" max="36" value="1" placeholder="Parcelas"></div>
+    <div id="cardbox"><select name="card">${cardOpts || '<option value="">(cadastre um cartão em Configurações)</option>'}</select><label>Parcelas (1 = à vista). As parcelas seguintes entram sozinhas nas próximas faturas.</label><input name="inst" type="number" min="1" max="36" value="1" placeholder="Parcelas"><div class="sm" id="parcPrev"></div></div>
     <input name="date" type="date" value="${today()}">
     <button>Salvar gasto</button></form></div>`;
   h += `<div class="card"><h2>Lançar receita</h2><form data-form="income"><input name="value" inputmode="decimal" placeholder="Valor (R$)" required><input name="desc" placeholder="O que entrou? (salário, extra...)" required><input name="date" type="date" value="${today()}"><button class="alt">Salvar receita</button></form></div>`;
   const items = [...S.expenses.map(e => ({ ...e, t: 'e' })), ...S.incomes.map(e => ({ ...e, t: 'i' }))].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   h += `<div class="card"><h2>Últimos lançamentos</h2>${items.map(e => e.t === 'e'
-    ? `<div class="row"><span>${esc(e.where)}<br><span class="sm">${brDate(e.date)} · ${esc(e.cat)} · ${esc(e.method)}${e.method === 'Cartão' ? ' ' + esc((S.cards.find(c => c.id === e.card) || {}).name || '') + (e.inst > 1 ? ' ' + e.inst + 'x' : '') : ''}</span></span><span class="bad">-${money(e.value)} <button class="del" data-act="delE" data-id="${e.id}">✕</button></span></div>`
+    ? `<div class="row"><span>${esc(e.where)}<br><span class="sm">${brDate(e.date)} · ${esc(e.cat)} · ${esc(e.method)}${e.method === 'Cartão' ? ' ' + esc((S.cards.find(c => c.id === e.card) || {}).name || '') + (e.inst > 1 ? ' · ' + e.inst + 'x de ' + money(e.per ?? e.value / e.inst) : '') : ''}</span></span><span class="bad">-${money(e.value)} <button class="del" data-act="delE" data-id="${e.id}">✕</button></span></div>`
     : `<div class="row"><span>${esc(e.desc)}<br><span class="sm">${brDate(e.date)} · receita</span></span><span class="ok">+${money(e.value)} <button class="del" data-act="delI" data-id="${e.id}">✕</button></span></div>`).join('') || '<p class="sm">Nada lançado ainda.</p>'}</div>`;
   return h;
 }
@@ -470,6 +471,7 @@ function pageConfig() {
     <div class="card"><h2>Lembretes</h2><button class="alt" data-act="notif">Ativar notificações do celular</button><p class="sm">O app também avisa dentro dele (faixa amarela no Início).</p></div>
     <div class="card"><h2>Pesquisas feitas pelo Claude</h2><button class="alt" data-act="impPesq">Importar pesquisas.json</button><p class="sm">Quando eu pesquisar preços, gravo o arquivo e você importa aqui.</p></div>
     <div class="card"><h2>Avaliação física (MFIT)</h2><button class="alt" data-act="impAval">Importar avaliacoes.json</button><p class="sm">Quando você me mandar o print de uma avaliação nova, eu gero o arquivo e você importa aqui.</p></div>
+    ${lockCard()}
     <div class="card"><h2>Backup</h2><div class="grid"><button data-act="export">Baixar backup</button><button class="alt" data-act="import">Restaurar backup</button></div><p class="sm">Seus dados ficam só neste aparelho. Baixe um backup de vez em quando.</p></div>`;
   return h;
 }
@@ -482,6 +484,8 @@ function render() {
   $('#app').innerHTML = PAGES[ui.page]();
   const sub = { livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
   $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
+  $('#eye').textContent = S.hide ? '🙈' : '👁'; $('#eye').title = S.hide ? 'Mostrar valores' : 'Ocultar valores';
+  $('#lockbtn').style.display = lockOn() ? '' : 'none';
   const m = $('#method'); if (m) { const f = () => $('#cardbox').style.display = m.value === 'Cartão' ? '' : 'none'; m.onchange = f; f(); }
 }
 window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
@@ -541,7 +545,7 @@ const ACTS = {
   copyT: id => { const t = S.trips.find(x => x.id === id); copy(copyReq('passagens, hospedagem e/ou cruzeiro para', t.name, `em ${brDate(t.date)} para ${t.people} pessoa(s), saindo de onde moro`)); return true; },
   shop: id => { const w = S.wishes.find(x => x.id === id); window.open('https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(w.name), '_blank'); return true; },
   notif: () => { if (!('Notification' in window)) return alert('Este navegador não suporta notificações.'); Notification.requestPermission().then(p => alert(p === 'granted' ? 'Notificações ativadas.' : 'Notificações não permitidas.')); return true; },
-  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'backup-minha-vida-' + today() + '.json'; a.click(); return true; },
+  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(Object.assign({}, S, { lock: DEF.lock }))], { type: 'application/json' })); a.download = 'backup-minha-vida-' + today() + '.json'; a.click(); return true; },
   import: () => { $('#fileBackup').click(); return true; },
   impPesq: () => { $('#filePesq').click(); return true; },
   impAval: () => { $('#fileAval').click(); return true; }
@@ -561,7 +565,7 @@ document.addEventListener('input', e => {
   save(); stamp();
 });
 function stamp() { const t = '✓ Salvo às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); document.querySelectorAll('.savedmsg').forEach(m => m.textContent = t); }
-$('#fileBackup').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(t)); save(); render(); alert('Backup restaurado.'); } catch (x) { alert('Arquivo inválido.'); } }); };
+$('#fileBackup').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const lk = S.lock; S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(t)); S.lock = lk; save(); render(); alert('Backup restaurado.'); } catch (x) { alert('Arquivo inválido.'); } }); };
 $('#filePesq').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   f.text().then(t => { try { const j = JSON.parse(t), arr = j.researches || j.pesquisas || [].concat(j); arr.forEach(r => { S.research = S.research.filter(x => !(x.for === r.for && x.date === r.date)); S.research.push(r); }); save(); render(); alert(arr.length + ' pesquisa(s) importada(s).'); } catch (x) { alert('Arquivo inválido.'); } });
@@ -623,7 +627,93 @@ function autoImport() {
 }
 autoImport();
 
+/* ===== Proteção: senha e digital ===== */
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hexs = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+const sha = async (pin, salt) => hexs(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)));
+const lockOn = () => !!(S.lock && S.lock.pin);
+let bioOK = false, wrong = 0, blockedUntil = 0, hiddenAt = 0;
+if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { bioOK = v; if (ui.page === 'config') render(); }).catch(() => {});
+
+function lockCard() {
+  const lk = lockOn();
+  return `<div class="card"><h2>🔒 Proteção do app</h2>
+    ${lk ? `<p class="ok">Senha ativada${S.lock.cred ? ' · digital ativada' : ''}</p>` : '<p class="sm">Sem proteção: qualquer pessoa que abrir o app vê tudo.</p>'}
+    <form data-form="lockpin">${lk ? '<input name="cur" type="password" inputmode="numeric" placeholder="Senha atual" required>' : ''}
+      <input name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="${lk ? 'Nova senha' : 'Criar senha'} (4 a 8 números)" required>
+      <input name="pin2" type="password" inputmode="numeric" maxlength="8" placeholder="Repita a senha" required>
+      <button class="alt">${lk ? 'Trocar senha' : 'Ativar senha'}</button></form>
+    ${lk && bioOK && !S.lock.cred ? '<button data-act="bioOn">👆 Ativar digital</button>' : ''}
+    ${lk && !bioOK && !S.lock.cred ? '<p class="sm">A digital não está disponível neste navegador. A senha funciona normalmente.</p>' : ''}
+    ${S.lock.cred ? '<button class="alt" data-act="bioOff">Desativar digital</button>' : ''}
+    ${lk ? `<details><summary>Desativar proteção</summary><form data-form="lockoff"><input name="cur" type="password" inputmode="numeric" placeholder="Senha atual" required><button class="alt">Desativar</button></form></details>` : ''}
+    <p class="sm">É uma trava de privacidade neste celular, para quem abrir o app. Esqueceu a senha? Só limpando os dados do app, por isso faça o backup antes. Para mostrar o app a alguém sem trava, use o 👁 no topo (oculta os valores).</p></div>`;
+}
+function showLock() {
+  let el = document.getElementById('lock');
+  if (!el) { el = document.createElement('div'); el.id = 'lock'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="lockbox"><div style="font-size:52px">🔒</div><h2>Minha Vida</h2><div id="lockmsg">Digite sua senha</div>
+    <input id="lockpin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Senha"><button id="lockgo">Entrar</button>
+    ${S.lock.cred ? '<button class="alt" id="lockbio">👆 Entrar com a digital</button>' : ''}</div>`;
+  document.body.style.overflow = 'hidden';
+  $('#lockgo').onclick = tryPin;
+  $('#lockpin').onkeydown = e => { if (e.key === 'Enter') tryPin(); };
+  if (S.lock.cred) { $('#lockbio').onclick = tryBio; setTimeout(tryBio, 400); }
+}
+function unlock() { const el = document.getElementById('lock'); if (el) el.remove(); document.body.style.overflow = ''; wrong = 0; }
+async function tryPin() {
+  const msg = $('#lockmsg'), pin = $('#lockpin').value;
+  if (Date.now() < blockedUntil) { msg.textContent = 'Muitas tentativas. Espere um pouco e tente de novo.'; return; }
+  if (await sha(pin, S.lock.salt) === S.lock.pin) return unlock();
+  wrong++; $('#lockpin').value = '';
+  if (wrong >= 5) { blockedUntil = Date.now() + 30000; wrong = 0; msg.textContent = 'Senha incorreta 5 vezes. Espere 30 segundos.'; } else msg.textContent = 'Senha incorreta. Tente de novo.';
+}
+async function tryBio() {
+  try {
+    await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64(S.lock.cred), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
+    unlock();
+  } catch (e) { const m = $('#lockmsg'); if (m) m.textContent = 'Use a senha, ou toque em "Entrar com a digital".'; }
+}
+async function enableBio() {
+  try {
+    const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Minha Vida' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'minha-vida', displayName: 'Minha Vida' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }, timeout: 60000, attestation: 'none' } });
+    S.lock.cred = b64(c.rawId); save(); render(); alert('Digital ativada. Na próxima vez que abrir o app, ele pede a digital.');
+  } catch (e) { alert('Não consegui ativar a digital neste celular. A senha continua funcionando.'); }
+}
+FORMS.lockpin = f => { (async () => {
+  if (!/^\d{4,8}$/.test(f.pin)) return alert('A senha deve ter de 4 a 8 números.');
+  if (f.pin !== f.pin2) return alert('As duas senhas não são iguais.');
+  if (lockOn() && await sha(f.cur || '', S.lock.salt) !== S.lock.pin) return alert('Senha atual incorreta.');
+  S.lock.salt = b64(crypto.getRandomValues(new Uint8Array(12))); S.lock.pin = await sha(f.pin, S.lock.salt);
+  save(); render(); alert('Senha salva. Ela será pedida quando você abrir o app.');
+})(); };
+FORMS.lockoff = f => { (async () => {
+  if (await sha(f.cur || '', S.lock.salt) !== S.lock.pin) return alert('Senha incorreta.');
+  S.lock = { cred: '', pin: '', salt: '' }; save(); render(); alert('Proteção desativada.');
+})(); };
+ACTS.bioOn = () => { enableBio(); return true; };
+ACTS.bioOff = () => { S.lock.cred = ''; };
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (lockOn() && hiddenAt && Date.now() - hiddenAt > 60000 && !document.getElementById('lock')) showLock();
+});
+$('#eye').onclick = () => { S.hide = !S.hide; save(); render(); };
+$('#lockbtn').onclick = () => { if (lockOn()) showLock(); };
+
+/* ===== Prévia das parcelas ===== */
+function parcPrev() {
+  const f = document.querySelector('form[data-form=expense]'), box = document.getElementById('parcPrev'); if (!f || !box) return;
+  const E = f.elements, v = num(E.value.value), n = Math.max(1, parseInt(E.inst.value) || 1), c = S.cards.find(x => x.id === E.card.value);
+  if (E.method.value !== 'Cartão' || !c || !v) { box.textContent = ''; return; }
+  const first = invIdx(c, E.date.value || today(), 0);
+  box.textContent = n > 1 ? `${n}x de ${money(v / n)} · a 1ª parcela cai na fatura que ${invLabel(c, first).split(', ')[1]}, a última ${n - 1} mês(es) depois.` : `À vista na fatura que ${invLabel(c, first).split(', ')[1]}.`;
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('form[data-form=expense]')) parcPrev(); });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('form[data-form=expense]')) parcPrev(); });
+
 /* ===== Início ===== */
+if (lockOn()) showLock();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if ('Notification' in window && Notification.permission === 'granted' && S.remindedOn !== today()) {
