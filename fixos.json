@@ -1,0 +1,12 @@
+{
+  "fixed": [
+    { "id": "salario", "type": "in", "name": "Salário (valor varia, ajuste no ✏️)", "value": 6400, "day": 30, "rule": "penult", "cat": "Outros", "from": "2026-12", "only": "" },
+    { "id": "univali", "type": "out", "name": "Univali", "value": 815.4, "day": 31, "rule": "last", "cat": "Estudos", "from": "2026-12", "only": "" },
+    { "id": "personal", "type": "out", "name": "Personal trainer", "value": 840, "day": 10, "cat": "Saúde", "from": "2027-01", "only": "" },
+    { "id": "terapias", "type": "out", "name": "Terapias", "value": 200, "day": 10, "cat": "Saúde", "from": "2027-01", "only": "" },
+    { "id": "tim", "type": "out", "name": "TIM", "value": 239.98, "day": 10, "cat": "Contas e boletos", "from": "2027-01", "only": "" },
+    { "id": "seguro1", "type": "out", "name": "Seguro Itaú", "value": 57.77, "day": 10, "cat": "Contas e boletos", "from": "2027-01", "only": "" },
+    { "id": "seguro2", "type": "out", "name": "Seguro Itaú", "value": 11.95, "day": 10, "cat": "Contas e boletos", "from": "2027-01", "only": "" },
+    { "id": "internet", "type": "out", "name": "Internet", "value": 212.17, "day": 10, "cat": "Contas e boletos", "from": "2027-01", "only": "" }
+  ]
+}

@@ -313,12 +313,17 @@ function pageDiario() {
 /* ===== Contas do mês (a pagar / a receber, com check) ===== */
 const cm = () => ui.cm || mkey(today());
 function shiftMonth(n) { const [y, m] = cm().split('-').map(Number), d = new Date(y, m - 1 + n, 1); ui.cm = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
+function dayOf(f, k) {
+  if (!f.rule) return f.day;
+  const [y, m] = k.split('-').map(Number), last = new Date(y, m, 0).getDate();
+  return f.rule === 'last' ? last : last - 1;
+}
 function monthItems(k) {
   const items = [];
   S.fixed.forEach(f => {
     if ((f.only && f.only !== k) || (f.from && k < f.from)) return;
     const key = f.id + '|' + k, c = S.checks[key] || {};
-    items.push({ key, t: f.type, name: f.name, value: c.value ?? f.value, day: f.day, done: !!c.done, cat: f.cat, fixed: f });
+    items.push({ key, t: f.type, name: f.name, value: c.value ?? f.value, day: dayOf(f, k), done: !!c.done, cat: f.cat, fixed: f });
   });
   S.manualInv.forEach(f => {
     if (mkey(f.due) !== k) return;
@@ -345,7 +350,7 @@ function toggleCheck(key) {
   const k = cm(), it = monthItems(k).find(x => x.key === key); if (!it) return;
   const c = S.checks[key] = S.checks[key] || {}; c.done = !c.done;
   if (it.inv) return;
-  const eid = 'chk-' + key, date = `${k}-${pad(Math.min(it.day, 28))}`;
+  const eid = 'chk-' + key, date = `${k}-${pad(Math.min(it.day, new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate()))}`;
   del('expenses', eid); del('incomes', eid);
   if (c.done) {
     if (it.t === 'out') S.expenses.push({ id: eid, date, value: it.value, where: it.name, cat: it.cat || 'Contas e boletos', method: 'Conta', card: '', inst: 1 });
@@ -377,7 +382,7 @@ function pageContas() {
     <select name="cat">${S.cats.map(c => `<option ${c === 'Contas e boletos' ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <button>Adicionar</button></form>
     <p class="sm">Ao tocar no ⬜ a conta vira paga ✅ e entra nos seus gastos (ou receitas). Toque no ✏️ pra mudar o valor só daquele mês.</p></div>`;
-  if (S.fixed.length) h += `<div class="card"><h2>Minhas contas fixas</h2>${S.fixed.map(f => `<div class="row"><span>${esc(f.name)} <span class="sm">${f.type === 'in' ? 'receita' : 'conta'} · dia ${f.day} · ${f.only ? 'só ' + monthName(f.only) : 'todo mês'}</span></span><span>${money(f.value)} <button class="del" data-act="delX" data-id="${f.id}">✕</button></span></div>`).join('')}</div>`;
+  if (S.fixed.length) h += `<div class="card"><h2>Minhas contas fixas</h2>${S.fixed.map(f => `<div class="row"><span>${esc(f.name)} <span class="sm">${f.type === 'in' ? 'receita' : 'conta'} · ${f.rule ? (f.rule === 'last' ? 'último dia do mês' : 'penúltimo dia do mês') : 'dia ' + f.day} · ${f.only ? 'só ' + monthName(f.only) : 'todo mês'}</span></span><span>${money(f.value)} <button class="del" data-act="delX" data-id="${f.id}">✕</button></span></div>`).join('')}</div>`;
   return h;
 }
 
@@ -500,7 +505,8 @@ function autoImport() {
   const get = f => fetch(f + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
   S.imported = S.imported || [];
   let changed = false;
-  Promise.all([get('avaliacoes.json'), get('pesquisas.json'), get('faturas.json')]).then(([av, pq, ft]) => {
+  Promise.all([get('avaliacoes.json'), get('pesquisas.json'), get('faturas.json'), get('fixos.json')]).then(([av, pq, ft, fx]) => {
+    if (fx) (fx.fixed || []).forEach(f => { const id = 'fixo-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.fixed.push(f); changed = true; });
     if (ft) {
       (ft.cats || []).forEach(c => { if (!S.cats.includes(c)) { S.cats.push(c); changed = true; } });
       S.cardAlias = S.cardAlias || {};
