@@ -133,7 +133,7 @@ function pageHome() {
     : `<p class="sm">Primeiro cadastre seus cartões em Mais → Configurações.</p>`;
   S.cards.forEach(c => {
     const inv = invoices(c), cur = invIdx(c, t, 0);
-    [cur, cur + 1].filter(i => inv[i]).forEach((i, n) => h += `<div class="row"><span>${esc(c.name)} <span class="sm">gastos lançados · ${invLabel(c, i)}</span></span><b>${money(inv[i])}</b></div>`);
+    [cur, cur + 1].filter(i => inv[i]).forEach((i, n) => h += `<div class="row"><span>${esc(c.name)} <span class="sm">${i === cur ? 'próxima fatura (ainda aberta)' : 'fatura seguinte'}: ${invLabel(c, i).replace('fecha dia', 'fecha dia').replace(', vence', ' · vence')}</span></span><b>${money(inv[i])}</b></div>`);
   });
   h += '</div>';
   if (S.saveGoal) { const p = Math.min(100, totalSaved() / S.saveGoal * 100); const mSaved = sum(S.saved.filter(s => mkey(s.date) === k).map(s => s.value)); h += `<div class="card"><h2>🐷 Poupança do mês</h2><div class="bar"><i style="width:${Math.min(100, mSaved / S.saveGoal * 100)}%"></i></div><div class="sm">Guardado este mês: ${money(mSaved)} de ${money(S.saveGoal)} · <a href="#poupanca">guardar</a></div></div>`; }
