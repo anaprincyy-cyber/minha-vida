@@ -2,7 +2,7 @@
 /* ===== Estado ===== */
 const KEY = 'minhaVida.v1';
 const DEF = {
-  cards: [], manualInv: [], expenses: [], incomes: [], saved: [],
+  cards: [], manualInv: [], fixed: [], checks: {}, expenses: [], incomes: [], saved: [],
   cats: ['Estudos','Medicamentos','Restaurante','Vestuário','Lazer','Mercado','Moradia','Transporte','Contas e boletos','Presentes','Saúde','Beleza','Assinaturas','Outros'],
   saveGoal: 0, giftBudgetYear: 0,
   wishes: [], trips: [], bdays: [], diary: {}, grat: {},
@@ -109,7 +109,7 @@ function lineChart(pts, goal) {
 
 /* ===== Páginas ===== */
 const NAV = [['home', '🏠', 'Início'], ['gastos', '💸', 'Gastos'], ['desejos', '🛍️', 'Desejos'], ['saude', '💪', 'Saúde'], ['diario', '📔', 'Diário'], ['mais', '☰', 'Mais']];
-const TITLES = { home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
+const TITLES = { contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
 
 function pageHome() {
   const t = today(), k = mkey(t), mt = monthTotals(k);
@@ -117,6 +117,8 @@ function pageHome() {
   if (!(S.grat[t] || []).some(x => x)) h += `<div class="banner">🌸 Você ainda não escreveu sua gratidão de hoje. <a href="#diario">Escrever agora</a></div>`;
   upcomingBdays(30).forEach(b => h += `<div class="banner">🎂 ${esc(b.name)} faz aniversário ${b.days === 0 ? 'HOJE' : 'em ' + b.days + ' dia(s)'}. <a href="#aniversarios">Planejar presente</a></div>`);
   h += `<div class="card"><h2>${monthName(k)}</h2><div class="grid"><div><div class="sm">Entrou</div><div class="big ok">${money(mt.inc)}</div></div><div><div class="sm">Saiu</div><div class="big bad">${money(mt.out)}</div></div></div><div class="sm" style="margin-top:6px">Saldo do mês: <b>${money(mt.inc - mt.out)}</b></div></div>`;
+  const cs = contasSummary(k);
+  h += `<div class="card"><h2>🧾 Contas de ${monthName(k)}</h2><div class="grid"><div><div class="sm">Falta pagar</div><div class="big bad">${money(cs.outAll - cs.outDone)}</div></div><div><div class="sm">Falta receber</div><div class="big ok">${money(cs.inAll - cs.inDone)}</div></div></div><div class="sm" style="margin-top:6px">Saldo previsto do mês: <b>${money(cs.inAll - cs.outAll)}</b> · <a href="#contas">abrir contas</a></div></div>`;
   h += `<div class="card"><h2>💳 Faturas dos cartões</h2>`;
   const fat = S.manualInv.filter(f => f.due >= t).sort((a, b) => a.due.localeCompare(b.due));
   fat.forEach(f => { const c = S.cards.find(x => x.id === f.card); h += `<div class="row"><span>${esc(c ? c.name : 'Cartão')} <span class="sm">vence ${brDate(f.due)}</span></span><span><b>${money(f.value)}</b> <button class="del" data-act="delF" data-id="${f.id}">✕</button></span></div>`; });
@@ -304,8 +306,69 @@ function pageDiario() {
   return h + (days.length ? '' : '<p class="sm">Ainda não há dias anteriores.</p>') + '</div>';
 }
 
+/* ===== Contas do mês (a pagar / a receber, com check) ===== */
+const cm = () => ui.cm || mkey(today());
+function shiftMonth(n) { const [y, m] = cm().split('-').map(Number), d = new Date(y, m - 1 + n, 1); ui.cm = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; }
+function monthItems(k) {
+  const items = [];
+  S.fixed.forEach(f => {
+    if ((f.only && f.only !== k) || (f.from && k < f.from)) return;
+    const key = f.id + '|' + k, c = S.checks[key] || {};
+    items.push({ key, t: f.type, name: f.name, value: c.value ?? f.value, day: f.day, done: !!c.done, cat: f.cat, fixed: f });
+  });
+  S.manualInv.forEach(f => {
+    if (mkey(f.due) !== k) return;
+    const c = S.cards.find(x => x.id === f.card), key = 'f:' + f.id, ch = S.checks[key] || {};
+    items.push({ key, t: 'out', name: 'Fatura ' + (c ? c.name : 'do cartão'), value: ch.value ?? f.value, day: +f.due.slice(8), done: !!ch.done, inv: true });
+  });
+  return items.sort((a, b) => a.day - b.day);
+}
+function contasSummary(k) {
+  const it = monthItems(k), s = (t, d) => sum(it.filter(x => x.t === t && (d === undefined || x.done === d)).map(x => x.value));
+  return { outAll: s('out'), outDone: s('out', true), inAll: s('in'), inDone: s('in', true) };
+}
+function toggleCheck(key) {
+  const k = cm(), it = monthItems(k).find(x => x.key === key); if (!it) return;
+  const c = S.checks[key] = S.checks[key] || {}; c.done = !c.done;
+  if (it.inv) return;
+  const eid = 'chk-' + key, date = `${k}-${pad(Math.min(it.day, 28))}`;
+  del('expenses', eid); del('incomes', eid);
+  if (c.done) {
+    if (it.t === 'out') S.expenses.push({ id: eid, date, value: it.value, where: it.name, cat: it.cat || 'Contas e boletos', method: 'Conta', card: '', inst: 1 });
+    else S.incomes.push({ id: eid, date, value: it.value, desc: it.name });
+  }
+}
+function pageContas() {
+  const k = cm(), items = monthItems(k), s = contasSummary(k);
+  const row = x => `<div class="row"><span><button class="mini ${x.done ? '' : 'alt'}" data-act="tg" data-id="${esc(x.key)}">${x.done ? '✅' : '⬜'}</button> ${esc(x.name)}<br><span class="sm">dia ${pad(x.day)} · ${x.t === 'in' ? (x.done ? 'recebido' : 'a receber') : (x.done ? 'pago' : 'a pagar')}</span></span><span class="${x.t === 'in' ? 'ok' : 'bad'}"><b>${money(x.value)}</b> <button class="del" data-act="editV" data-id="${esc(x.key)}">✏️</button></span></div>`;
+  let h = `<div class="seg"><button data-act="cmPrev">◀</button><button class="on" style="flex:3">${monthName(k)}</button><button data-act="cmNext">▶</button></div>
+  <div class="card"><h2>Previsão do mês</h2>
+    <div class="row"><span>Vou receber</span><b class="ok">${money(s.inAll)}</b></div>
+    <div class="row"><span>Preciso pagar</span><b class="bad">${money(s.outAll)}</b></div>
+    <div class="row"><span><b>Saldo previsto</b></span><b class="${s.inAll - s.outAll < 0 ? 'bad' : 'ok'}">${money(s.inAll - s.outAll)}</b></div></div>
+  <div class="card"><h2>Resultado até agora</h2>
+    <div class="row"><span>Já recebi</span><b class="ok">${money(s.inDone)}</b></div>
+    <div class="row"><span>Já paguei</span><b class="bad">${money(s.outDone)}</b></div>
+    <div class="row"><span><b>Saldo real</b></span><b class="${s.inDone - s.outDone < 0 ? 'bad' : 'ok'}">${money(s.inDone - s.outDone)}</b></div>
+    <div class="row"><span>Ainda falta pagar</span><b>${money(s.outAll - s.outDone)}</b></div>
+    <div class="row"><span>Ainda falta receber</span><b>${money(s.inAll - s.inDone)}</b></div></div>
+  <div class="card"><h2>A pagar</h2>${items.filter(x => x.t === 'out').map(row).join('') || '<p class="sm">Nenhuma conta neste mês.</p>'}</div>
+  <div class="card"><h2>A receber</h2>${items.filter(x => x.t === 'in').map(row).join('') || '<p class="sm">Nenhuma receita prevista neste mês.</p>'}</div>
+  <div class="card"><h2>Adicionar conta ou receita</h2><form data-form="fixed">
+    <select name="type"><option value="out">Conta a pagar</option><option value="in">Receita (vou receber)</option></select>
+    <input name="name" placeholder="Nome (escola, aluguel, salário...)" required>
+    <input name="value" inputmode="decimal" placeholder="Valor (R$)" required>
+    <label>Vencimento / dia que recebe</label><input name="due" type="date" required>
+    <select name="freq"><option value="monthly">Repete todo mês</option><option value="once">Só neste mês</option></select>
+    <select name="cat">${S.cats.map(c => `<option ${c === 'Contas e boletos' ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    <button>Adicionar</button></form>
+    <p class="sm">Ao tocar no ⬜ a conta vira paga ✅ e entra nos seus gastos (ou receitas). Toque no ✏️ pra mudar o valor só daquele mês.</p></div>`;
+  if (S.fixed.length) h += `<div class="card"><h2>Minhas contas fixas</h2>${S.fixed.map(f => `<div class="row"><span>${esc(f.name)} <span class="sm">${f.type === 'in' ? 'receita' : 'conta'} · dia ${f.day} · ${f.only ? 'só ' + monthName(f.only) : 'todo mês'}</span></span><span>${money(f.value)} <button class="del" data-act="delX" data-id="${f.id}">✕</button></span></div>`).join('')}</div>`;
+  return h;
+}
+
 function pageMais() {
-  return `<div class="menu"><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
+  return `<div class="menu"><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
 }
 function pageConfig() {
   let h = `<div class="card"><h2>Meus cartões</h2>${S.cards.map(c => `<div class="row"><span>${esc(c.name)} <span class="sm">fecha ${c.close} · vence ${c.due}</span></span><button class="del" data-act="delC" data-id="${c.id}">✕</button></div>`).join('')}
@@ -320,12 +383,12 @@ function pageConfig() {
 }
 
 /* ===== Roteador ===== */
-const PAGES = { home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
+const PAGES = { contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
 function render() {
   const p = (location.hash || '#home').slice(1); ui.page = PAGES[p] ? p : 'home';
   $('#title').textContent = TITLES[ui.page];
   $('#app').innerHTML = PAGES[ui.page]();
-  const sub = { graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
+  const sub = { contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
   $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
   const m = $('#method'); if (m) { const f = () => $('#cardbox').style.display = m.value === 'Cartão' ? '' : 'none'; m.onchange = f; f(); }
 }
@@ -346,6 +409,7 @@ const FORMS = {
   food: f => S.customFoods.push({ name: f.name, kcal: +f.kcal }),
   profile: f => { S.profile = Object.assign(S.profile, { sex: f.sex, birth: f.birth, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }); },
   weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
+  fixed: f => S.fixed.push({ id: uid(), type: f.type, name: f.name, value: num(f.value), day: new Date(f.due + 'T00:00').getDate(), cat: f.cat, from: mkey(f.due), only: f.freq === 'once' ? mkey(f.due) : '' }),
   fatura: f => S.manualInv.push({ id: uid(), card: f.card, value: num(f.value), due: f.due }),
   card: f => S.cards.push({ id: uid(), name: f.name, close: new Date(f.close + 'T00:00').getDate(), due: new Date(f.due + 'T00:00').getDate() }),
   goals: f => { S.saveGoal = num(f.save); S.giftBudgetYear = num(f.gift); },
@@ -362,6 +426,10 @@ document.addEventListener('submit', e => {
 const del = (arr, id) => { const i = S[arr].findIndex(x => x.id === id); if (i >= 0) S[arr].splice(i, 1); };
 const copy = t => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => alert('Pedido copiado! Cole no Claude Code.'), () => prompt('Copie este pedido:', t)); };
 const ACTS = {
+  delX: id => del('fixed', id),
+  cmPrev: () => { shiftMonth(-1); }, cmNext: () => { shiftMonth(1); },
+  tg: id => toggleCheck(id),
+  editV: id => { const it = monthItems(cm()).find(x => x.key === id); const v = prompt('Valor deste mês (R$):', String(it.value).replace('.', ',')); if (v === null) return true; const c = S.checks[id] = S.checks[id] || {}; c.value = num(v); const e = S.expenses.find(x => x.id === 'chk-' + id) || S.incomes.find(x => x.id === 'chk-' + id); if (e) e.value = c.value; },
   delF: id => del('manualInv', id), delE: id => del('expenses', id), delI: id => del('incomes', id), delS: id => del('saved', id), delW: id => del('workouts', id), delM: id => del('meals', id), delK: id => del('weights', id), delB: id => del('bdays', id), delC: id => del('cards', id), delT: id => del('trips', id),
   wBuy: id => { S.wishes.find(w => w.id === id).status = 'comprei'; },
   wDrop: id => { S.wishes.find(w => w.id === id).status = 'desisti'; },
