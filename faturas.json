@@ -11,7 +11,8 @@
     { "id": "sant-18", "where": "Force One (academia)", "cat": "Saúde" },
     { "id": "sant-2", "where": "Havan Itajaí 1/5", "cat": "Moradia" },
     { "id": "sant-3", "where": "Havan Itajaí 1/10", "cat": "Moradia" },
-    { "id": "itau-3", "where": "Jim.com André 7/8", "cat": "Outros" }
+    { "id": "itau-3", "where": "Jim.com André 7/8", "cat": "Outros" },
+    { "id": "sant-4", "where": "Doce Mundo 1/6", "cat": "Vestuário" }
   ],
   "faturas": [
     { "id": "itau-2027-01", "card": "itau", "value": 3062.25, "due": "2027-01-01" }
@@ -47,7 +48,7 @@
     { "id": "sant-1", "date": "2026-12-24", "where": "Uber", "cat": "Transporte", "card": "santander", "inst": 1, "value": 63.31, "inv0": 24324 },
     { "id": "sant-2", "date": "2026-12-23", "where": "Havan Itajaí 1/5", "cat": "Moradia", "card": "santander", "inst": 5, "per": 85.21, "value": 426.05, "inv0": 24324 },
     { "id": "sant-3", "date": "2026-12-23", "where": "Havan Itajaí 1/10", "cat": "Moradia", "card": "santander", "inst": 10, "per": 64.05, "value": 640.5, "inv0": 24324 },
-    { "id": "sant-4", "date": "2026-12-22", "where": "Doce Mundo 1/6", "cat": "Outros", "card": "santander", "inst": 6, "per": 133.33, "value": 799.98, "inv0": 24324 },
+    { "id": "sant-4", "date": "2026-12-22", "where": "Doce Mundo 1/6", "cat": "Vestuário", "card": "santander", "inst": 6, "per": 133.33, "value": 799.98, "inv0": 24324 },
     { "id": "sant-5", "date": "2026-12-22", "where": "Amor pela Beleza", "cat": "Beleza", "card": "santander", "inst": 1, "value": 108.77, "inv0": 24324 },
     { "id": "sant-6", "date": "2026-12-21", "where": "Padang Surf Shop 1/6", "cat": "Vestuário", "card": "santander", "inst": 6, "per": 116.59, "value": 699.54, "inv0": 24324 },
     { "id": "sant-7", "date": "2026-12-21", "where": "O Boticário 1/2", "cat": "Beleza", "card": "santander", "inst": 2, "per": 103.03, "value": 206.06, "inv0": 24324 },
