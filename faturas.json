@@ -12,7 +12,8 @@
     { "id": "sant-2", "where": "Havan Itajaí 1/5", "cat": "Moradia" },
     { "id": "sant-3", "where": "Havan Itajaí 1/10", "cat": "Moradia" },
     { "id": "itau-3", "where": "Jim.com André 7/8", "cat": "Outros" },
-    { "id": "sant-4", "where": "Doce Mundo 1/6", "cat": "Vestuário" }
+    { "id": "sant-4", "where": "Doce Mundo 1/6", "cat": "Vestuário" },
+    { "id": "itau-18", "where": "Clip Itajaí Shopping (bijuterias)", "cat": "Vestuário" }
   ],
   "faturas": [
     { "id": "itau-2027-01", "card": "itau", "value": 3062.25, "due": "2027-01-01" }
@@ -35,7 +36,7 @@
     { "id": "itau-15", "date": "2026-11-29", "where": "Posto San Tomé", "cat": "Transporte", "card": "itau", "inst": 1, "value": 200, "inv0": 24323 },
     { "id": "itau-16", "date": "2026-12-01", "where": "Google Ads", "cat": "Anúncios e negócio", "card": "itau", "inst": 1, "value": 33.79, "inv0": 24323 },
     { "id": "itau-17", "date": "2026-12-01", "where": "Google Ads", "cat": "Anúncios e negócio", "card": "itau", "inst": 1, "value": 59.01, "inv0": 24323 },
-    { "id": "itau-18", "date": "2026-12-02", "where": "Clip Itajaí Shopping", "cat": "Outros", "card": "itau", "inst": 1, "value": 105, "inv0": 24323 },
+    { "id": "itau-18", "date": "2026-12-02", "where": "Clip Itajaí Shopping (bijuterias)", "cat": "Vestuário", "card": "itau", "inst": 1, "value": 105, "inv0": 24323 },
     { "id": "itau-19", "date": "2026-12-02", "where": "RF Bijuterias", "cat": "Vestuário", "card": "itau", "inst": 1, "value": 15, "inv0": 24323 },
     { "id": "itau-20", "date": "2026-12-03", "where": "Klein Restaurante", "cat": "Restaurante", "card": "itau", "inst": 1, "value": 264.11, "inv0": 24323 },
     { "id": "itau-21", "date": "2026-12-05", "where": "Anthropic Claude (assinatura, com IOF)", "cat": "Assinaturas", "card": "itau", "inst": 1, "value": 120.6, "inv0": 24323 },
