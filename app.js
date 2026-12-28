@@ -354,12 +354,13 @@ function goalText() {
 
 const MOODS = ['😢', '😕', '😐', '🙂', '😍'];
 function pageDiario() {
-  const t = today(), di = S.diary[t] || {}, g = S.grat[t] || ['', '', ''];
-  let h = `<div class="card"><h2>🙏 Caderninho da gratidão</h2><label>Hoje eu agradeço por...</label>${[0, 1, 2].map(i => `<input data-act="grat" data-i="${i}" value="${esc(g[i] || '')}" placeholder="${i + 1}.">`).join('')}<p class="sm savedmsg">✓ Salva automaticamente enquanto você digita</p></div>
+  const t = ui.dday || today(), di = S.diary[t] || {}, g = S.grat[t] || ['', '', ''];
+  let h = `<div class="card"><label>Dia que você está escrevendo</label><input type="date" data-act="pickDay" value="${t}" max="${today()}">${t !== today() ? '<button class="alt" data-act="toToday">↩ Voltar para hoje</button>' : '<div class="sm">Hoje. Amanhã o app abre uma folha nova sozinho.</div>'}</div>
+  <div class="card"><h2>🙏 Caderninho da gratidão${t !== today() ? ' · ' + brDate(t) : ''}</h2><label>Hoje eu agradeço por...</label>${[0, 1, 2].map(i => `<input data-act="grat" data-i="${i}" value="${esc(g[i] || '')}" placeholder="${i + 1}.">`).join('')}<p class="sm savedmsg">✓ Salva automaticamente enquanto você digita</p></div>
   <div class="card"><h2>📔 Como foi meu dia</h2><div class="moods">${MOODS.map((m, i) => `<button class="${di.mood === i ? 'on' : ''}" data-act="mood" data-i="${i}">${m}</button>`).join('')}</div><textarea data-act="diary" style="min-height:140px" placeholder="Escreva sobre o seu dia...">${esc(di.text || '')}</textarea><button data-act="saveNow">💾 Salvar</button><p class="sm savedmsg">✓ Salvo automaticamente enquanto você digita</p></div>
   <div class="card"><h2>Dias anteriores</h2>`;
-  const days = [...new Set([...Object.keys(S.diary), ...Object.keys(S.grat)])].filter(d => d !== t).sort().reverse().slice(0, 30);
-  days.forEach(d => { const di2 = S.diary[d] || {}, gg = (S.grat[d] || []).filter(Boolean); h += `<div class="row" style="display:block"><b>${brDate(d)} ${di2.mood !== undefined ? MOODS[di2.mood] : ''}</b>${gg.length ? `<div class="sm">🙏 ${gg.map(esc).join(' · ')}</div>` : ''}${di2.text ? `<div>${esc(di2.text)}</div>` : ''}</div>`; });
+  const days = [...new Set([...Object.keys(S.diary), ...Object.keys(S.grat)])].filter(d => d !== t && ((S.diary[d] || {}).text || (S.diary[d] || {}).mood !== undefined || (S.grat[d] || []).some(Boolean))).sort().reverse();
+  days.forEach(d => { const di2 = S.diary[d] || {}, gg = (S.grat[d] || []).filter(Boolean); h += `<div class="row" style="display:block"><b>${brDate(d)} ${di2.mood !== undefined ? MOODS[di2.mood] : ''}</b> <button class="mini alt" data-act="openDay" data-d="${d}">✏️ abrir</button>${gg.length ? `<div class="sm">🙏 ${gg.map(esc).join(' · ')}</div>` : ''}${di2.text ? `<div>${esc(di2.text)}</div>` : ''}</div>`; });
   return h + (days.length ? '' : '<p class="sm">Ainda não há dias anteriores.</p>') + '</div>';
 }
 
@@ -480,6 +481,7 @@ function pageConfig() {
 const PAGES = { livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
 function render() {
   const raw = (location.hash || '#home').slice(1), parts = raw.split('/'), p = parts[0]; ui.arg = decodeURIComponent(parts.slice(1).join('/')); ui.page = PAGES[p] ? p : 'home';
+  if (ui.page !== 'diario') ui.dday = null;
   $('#title').textContent = TITLES[ui.page];
   $('#app').innerHTML = PAGES[ui.page]();
   const sub = { livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
@@ -540,7 +542,9 @@ const ACTS = {
   wBuy: id => { S.wishes.find(w => w.id === id).status = 'comprei'; },
   wDrop: id => { S.wishes.find(w => w.id === id).status = 'desisti'; },
   htab: (id, el) => { ui.health = el.dataset.t; },
-  mood: (id, el) => { const t = today(); S.diary[t] = S.diary[t] || {}; S.diary[t].mood = +el.dataset.i; },
+  openDay: (id, el) => { ui.dday = el.dataset.d; scrollTo(0, 0); },
+  toToday: () => { ui.dday = null; scrollTo(0, 0); },
+  mood: (id, el) => { const t = ui.dday || today(); S.diary[t] = S.diary[t] || {}; S.diary[t].mood = +el.dataset.i; },
   copyW: id => { const w = S.wishes.find(x => x.id === id); copy(copyReq('os melhores preços e o melhor custo-benefício de', w.name, w.price ? `(vi por ${money(w.price)})` : '')); return true; },
   copyT: id => { const t = S.trips.find(x => x.id === id); copy(copyReq('passagens, hospedagem e/ou cruzeiro para', t.name, `em ${brDate(t.date)} para ${t.people} pessoa(s), saindo de onde moro`)); return true; },
   shop: id => { const w = S.wishes.find(x => x.id === id); window.open('https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(w.name), '_blank'); return true; },
@@ -557,7 +561,9 @@ document.addEventListener('click', e => {
   if (!skip) { save(); render(); }
 });
 document.addEventListener('input', e => {
-  const el = e.target, a = el.dataset.act; if (!a) return; const t = today();
+  const el = e.target, a = el.dataset.act; if (!a) return;
+  if (a === 'pickDay') { if (el.value && el.value <= today()) { ui.dday = el.value === today() ? null : el.value; render(); } return; }
+  const t = ui.dday || today();
   if (a === 'diary') { S.diary[t] = S.diary[t] || {}; S.diary[t].text = el.value; }
   else if (a === 'grat') { S.grat[t] = S.grat[t] || ['', '', '']; S.grat[t][+el.dataset.i] = el.value; }
   else if (a === 'ans') { const w = S.wishes.find(x => x.id === el.dataset.id); w.answers = w.answers || {}; w.answers[el.dataset.i] = el.value; }
