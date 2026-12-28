@@ -7,7 +7,8 @@
   ],
   "updates": [
     { "id": "itau2-2", "where": "International School (material escolar) 11/11", "cat": "Estudos" },
-    { "id": "itau2-3", "where": "Pró Século (material escolar) 11/11", "cat": "Estudos" }
+    { "id": "itau2-3", "where": "Pró Século (material escolar) 11/11", "cat": "Estudos" },
+    { "id": "sant-18", "where": "Force One (academia)", "cat": "Saúde" }
   ],
   "faturas": [
     { "id": "itau-2027-01", "card": "itau", "value": 3062.25, "due": "2027-01-01" }
@@ -57,7 +58,7 @@
     { "id": "sant-15", "date": "2026-12-12", "where": "Anthropic Claude (assinatura)", "cat": "Assinaturas", "card": "santander", "inst": 1, "value": 117.31, "inv0": 24324 },
     { "id": "sant-16", "date": "2026-12-11", "where": "La Italiana Shopping", "cat": "Restaurante", "card": "santander", "inst": 1, "value": 44.96, "inv0": 24324 },
     { "id": "sant-17", "date": "2026-12-11", "where": "Cacau Show", "cat": "Restaurante", "card": "santander", "inst": 1, "value": 31.41, "inv0": 24324 },
-    { "id": "sant-18", "date": "2026-12-10", "where": "Force One", "cat": "Outros", "card": "santander", "inst": 1, "value": 107, "inv0": 24324 },
+    { "id": "sant-18", "date": "2026-12-10", "where": "Force One (academia)", "cat": "Saúde", "card": "santander", "inst": 1, "value": 107, "inv0": 24324 },
     { "id": "sant-19", "date": "2026-12-09", "where": "Mercado Livre 1/9", "cat": "Outros", "card": "santander", "inst": 9, "per": 49.61, "value": 446.49, "inv0": 24324 },
     { "id": "sant-20", "date": "2026-12-09", "where": "Klein Restaurante", "cat": "Restaurante", "card": "santander", "inst": 1, "value": 32.9, "inv0": 24324 },
     { "id": "sant-21", "date": "2026-12-05", "where": "Thaysi Cosméticos 2/2", "cat": "Beleza", "card": "santander", "inst": 2, "per": 117.1, "value": 234.2, "inv0": 24323 },
