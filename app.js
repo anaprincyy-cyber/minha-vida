@@ -421,10 +421,13 @@ function monthItems(k) {
   });
   cardBills(k).forEach(b => items.push(b));
   // gastos e receitas avulsos (Pix, dinheiro, boleto, débito): já aconteceram, entram como pagos/recebidos
-  S.expenses.filter(e => e.method !== 'Cartão' && !String(e.id).startsWith('chk-') && mkey(e.date) === k)
-    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'out', name: e.where, value: e.value, day: +e.date.slice(8, 10), done: true, cat: e.cat, avulso: 'delE', eid: e.id }));
-  S.incomes.filter(e => !String(e.id).startsWith('chk-') && mkey(e.date) === k)
-    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'in', name: e.desc, value: e.value, day: +e.date.slice(8, 10), done: true, avulso: 'delI', eid: e.id }));
+  // no primeiro mês do app (START), entra também o que foi gasto antes dele (ex.: dezembro), pois sai do salário de janeiro
+  const inMonth = e => { const m = mkey(e.date); return m === k || (k === START && m < START); };
+  const dayIn = e => mkey(e.date) === k ? +e.date.slice(8, 10) : 1;
+  S.expenses.filter(e => e.method !== 'Cartão' && !String(e.id).startsWith('chk-') && inMonth(e))
+    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'out', name: e.where, value: e.value, day: dayIn(e), done: true, cat: e.cat, avulso: 'delE', eid: e.id }));
+  S.incomes.filter(e => !String(e.id).startsWith('chk-') && inMonth(e))
+    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'in', name: e.desc, value: e.value, day: dayIn(e), done: true, avulso: 'delI', eid: e.id }));
   return items.sort((a, b) => a.day - b.day);
 }
 function contasSummary(k) {
