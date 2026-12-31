@@ -5,7 +5,7 @@ const DEF = {
   cards: [], manualInv: [], fixed: [], checks: {}, expenses: [], incomes: [], saved: [],
   cats: ['Estudos','Medicamentos','Restaurante','Vestuário','Lazer','Mercado','Moradia','Transporte','Contas e boletos','Presentes','Saúde','Beleza','Assinaturas','Outros'],
   saveGoal: 0, giftBudgetYear: 0,
-  wishes: [], trips: [], bdays: [], diary: {}, grat: {}, books: [], movies: [], tasks: [], taskDone: {},
+  wishes: [], trips: [], bdays: [], diary: {}, grat: {}, books: [], movies: [], tasks: [], taskDone: {}, goals: [],
   workouts: [], meals: [], customFoods: [], weights: [], research: [],
   profile: { sex: 'F', age: 0, height: 0, goalKg: 0, goalDate: '' }, remindedOn: '',
   hide: false, lock: { cred: '', pin: '', salt: '' }
@@ -114,7 +114,7 @@ function lineChart(pts, goal) {
 
 /* ===== Páginas ===== */
 const NAV = [['home', '🏠', 'Início'], ['gastos', '💸', 'Gastos'], ['desejos', '🛍️', 'Desejos'], ['saude', '💪', 'Saúde'], ['diario', '📔', 'Diário'], ['mais', '☰', 'Mais']];
-const TITLES = { planner: 'Planner da semana', livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
+const TITLES = { metas: 'Metas do ano', planner: 'Planner da semana', livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
 
 /* ===== Faturas dos cartões por mês de vencimento ===== */
 function cardBills(k) {
@@ -528,8 +528,20 @@ function pageLivros() {
   return h;
 }
 
+/* ===== Metas do ano ===== */
+const GOAL_AREAS = ['💰 Dinheiro', '💪 Saúde', '📚 Estudos', '✈️ Viagem', '👨‍👩‍👧 Família', '🌱 Pessoal', '⭐ Outras'];
+const goalYear = () => ui.gy || cm().slice(0, 4);
+function pageMetas() {
+  const y = goalYear(), list = S.goals.filter(g => g.year === y), done = list.filter(g => g.done).length;
+  const row = g => `<div class="row" style="align-items:flex-start"><span><button class="mini ${g.done ? '' : 'alt'}" data-act="ygtg" data-id="${g.id}">${g.done ? '✅' : '⬜'}</button> <span style="${g.done ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(g.title)}</span><br><span class="sm">${esc(g.area || '')}${g.done && g.doneDate ? ' · concluída em ' + brDate(g.doneDate) : ''}</span></span><span style="white-space:nowrap">${g.done ? '' : `<button class="mini alt" title="Levar para o próximo ano" data-act="ygnext" data-id="${g.id}">➡</button> `}<button class="del" data-act="ygedit" data-id="${g.id}">✏️</button> <button class="del" data-act="delGoal" data-id="${g.id}">✕</button></span></div>`;
+  return `<div class="seg"><button data-act="gyPrev">◀</button><button class="on" style="flex:3" data-act="gyNow">Metas de ${y}</button><button data-act="gyNext">▶</button></div>
+  <div class="card"><h2>🎯 Minhas metas de ${y}</h2><div class="bar"><i style="width:${list.length ? Math.round(done / list.length * 100) : 0}%"></i></div><div class="sm">${done} de ${list.length} concluída(s)${list.length && done === list.length ? ' 🎉 Todas concluídas!' : ''}</div></div>
+  <div class="card"><form data-form="ygoal"><input name="title" placeholder="➕ Qual é a sua meta?" required><select name="area">${GOAL_AREAS.map(a => `<option>${esc(a)}</option>`).join('')}</select><button>Adicionar meta</button></form></div>
+  <div class="card">${list.filter(g => !g.done).map(row).join('') + list.filter(g => g.done).map(row).join('') || '<p class="sm">Nenhuma meta para este ano ainda.</p>'}</div>
+  <p class="sm">⬜ vira ✅ quando você concluir. ➡ leva a meta para o próximo ano. ✏️ muda o texto.</p>`;
+}
 function pageMais() {
-  return `<div class="menu"><a href="#planner"><b>📅</b>Planner da semana</a><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
+  return `<div class="menu"><a href="#metas"><b>🎯</b>Metas do ano</a><a href="#planner"><b>📅</b>Planner da semana</a><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
 }
 function pageConfig() {
   let h = `<div class="card"><h2>Meus cartões</h2>${S.cards.map(c => `<div class="row"><span>${esc(c.name)} <span class="sm">fecha ${c.close} · vence ${c.due}</span></span><button class="del" data-act="delC" data-id="${c.id}">✕</button></div>`).join('')}
@@ -545,13 +557,13 @@ function pageConfig() {
 }
 
 /* ===== Roteador ===== */
-const PAGES = { planner: pagePlanner, livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
+const PAGES = { metas: pageMetas, planner: pagePlanner, livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
 function render() {
   const raw = (location.hash || '#home').slice(1), parts = raw.split('/'), p = parts[0]; ui.arg = decodeURIComponent(parts.slice(1).join('/')); ui.page = PAGES[p] ? p : 'home';
   if (ui.page !== 'diario') ui.dday = null;
   $('#title').textContent = TITLES[ui.page];
   $('#app').innerHTML = PAGES[ui.page]();
-  const sub = { planner: 'mais', livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
+  const sub = { metas: 'mais', planner: 'mais', livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
   $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
   $('#eye').textContent = S.hide ? '🙈' : '👁'; $('#eye').title = S.hide ? 'Mostrar valores' : 'Ocultar valores';
   $('#lockbtn').style.display = lockOn() ? '' : 'none';
@@ -574,6 +586,7 @@ const FORMS = {
   food: f => S.customFoods.push({ name: f.name, kcal: +f.kcal }),
   profile: f => { S.profile = Object.assign(S.profile, { sex: f.sex, birth: f.birth, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }); },
   weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
+  ygoal: f => S.goals.push({ id: uid(), title: f.title, area: f.area, year: goalYear(), done: false, doneDate: '' }),
   task: f => {
     S.tasks.push({ id: uid(), title: f.title, week: weekOf(), done: false });
   },
@@ -603,6 +616,11 @@ const ACTS = {
   ptg: id => { const t = S.tasks.find(x => x.id === id); t.done = !t.done; },
   pnext: id => { const t = S.tasks.find(x => x.id === id); t.week = addDays(t.week || wkStart(today()), 7); },
   delTask: id => del('tasks', id),
+  gyPrev: () => { ui.gy = String(+goalYear() - 1); }, gyNext: () => { ui.gy = String(+goalYear() + 1); }, gyNow: () => { ui.gy = null; },
+  ygtg: id => { const g = S.goals.find(x => x.id === id); g.done = !g.done; g.doneDate = g.done ? today() : ''; },
+  ygnext: id => { const g = S.goals.find(x => x.id === id); g.year = String(+g.year + 1); },
+  ygedit: id => { const g = S.goals.find(x => x.id === id), v = prompt('Editar meta:', g.title); if (v === null || !v.trim()) return true; g.title = v.trim(); },
+  delGoal: id => del('goals', id),
   ltab: (id, el) => { ui.lib = el.dataset.t; },
   delBook: id => del('books', id), delMovie: id => del('movies', id),
   delQ: (id, el) => { const b = S.books.find(x => x.id === id); b.quotes = (b.quotes || []).filter(q => q.id !== el.dataset.q); },
