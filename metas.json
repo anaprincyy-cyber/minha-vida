@@ -1,0 +1,9 @@
+{
+  "goals": [
+    { "id": "m27-1", "title": "Ter R$ 50.000,00 na conta até 31/12/2027", "area": "💰 Dinheiro", "year": "2027" },
+    { "id": "m27-2", "title": "Chegar em 31/12/2027 com 65 kg", "area": "💪 Saúde", "year": "2027" },
+    { "id": "m27-3", "title": "Alugar uma casa para o fim de ano e levar toda a minha família (cerca de 20 pessoas)", "area": "👨‍👩‍👧 Família", "year": "2027" },
+    { "id": "m27-4", "title": "Fazer pelo menos uma viagem em 2027", "area": "✈️ Viagem", "year": "2027" },
+    { "id": "m27-5", "title": "Ir acampar pelo menos 3 vezes em 2027", "area": "🌱 Pessoal", "year": "2027", "target": 3 }
+  ]
+}

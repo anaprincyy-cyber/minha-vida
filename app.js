@@ -114,7 +114,7 @@ function lineChart(pts, goal) {
 
 /* ===== Páginas ===== */
 const NAV = [['home', '🏠', 'Início'], ['gastos', '💸', 'Gastos'], ['desejos', '🛍️', 'Desejos'], ['saude', '💪', 'Saúde'], ['diario', '📔', 'Diário'], ['mais', '☰', 'Mais']];
-const TITLES = { metas: 'Metas do ano', planner: 'Planner da semana', livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
+const TITLES = { sonhos: 'Quadro dos sonhos', metas: 'Metas do ano', planner: 'Planner da semana', livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
 
 /* ===== Faturas dos cartões por mês de vencimento ===== */
 function cardBills(k) {
@@ -533,15 +533,72 @@ const GOAL_AREAS = ['💰 Dinheiro', '💪 Saúde', '📚 Estudos', '✈️ Viag
 const goalYear = () => ui.gy || cm().slice(0, 4);
 function pageMetas() {
   const y = goalYear(), list = S.goals.filter(g => g.year === y), done = list.filter(g => g.done).length;
-  const row = g => `<div class="row" style="align-items:flex-start"><span><button class="mini ${g.done ? '' : 'alt'}" data-act="ygtg" data-id="${g.id}">${g.done ? '✅' : '⬜'}</button> <span style="${g.done ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(g.title)}</span><br><span class="sm">${esc(g.area || '')}${g.done && g.doneDate ? ' · concluída em ' + brDate(g.doneDate) : ''}</span></span><span style="white-space:nowrap">${g.done ? '' : `<button class="mini alt" title="Levar para o próximo ano" data-act="ygnext" data-id="${g.id}">➡</button> `}<button class="del" data-act="ygedit" data-id="${g.id}">✏️</button> <button class="del" data-act="delGoal" data-id="${g.id}">✕</button></span></div>`;
+  const row = g => `<div class="row" style="align-items:flex-start"><span><button class="mini ${g.done ? '' : 'alt'}" data-act="ygtg" data-id="${g.id}">${g.done ? '✅' : '⬜'}</button> <span style="${g.done ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(g.title)}</span>${g.target ? ` <b>(${g.count || 0}/${g.target})</b>` : ''}<br><span class="sm">${esc(g.area || '')}${g.done && g.doneDate ? ' · concluída em ' + brDate(g.doneDate) : ''}</span></span><span style="white-space:nowrap">${g.target ? `<button class="mini alt" data-act="ygminus" data-id="${g.id}">−1</button> <button class="mini" data-act="ygplus" data-id="${g.id}">+1</button> ` : ''}${g.done ? '' : `<button class="mini alt" title="Levar para o próximo ano" data-act="ygnext" data-id="${g.id}">➡</button> `}<button class="del" data-act="ygedit" data-id="${g.id}">✏️</button> <button class="del" data-act="delGoal" data-id="${g.id}">✕</button></span></div>`;
   return `<div class="seg"><button data-act="gyPrev">◀</button><button class="on" style="flex:3" data-act="gyNow">Metas de ${y}</button><button data-act="gyNext">▶</button></div>
+  <a class="tile" href="#sonhos"><span>🖼️ Quadro dos sonhos<br><span class="sm">suas fotos do que você quer viver</span></span><b>▸</b></a>
   <div class="card"><h2>🎯 Minhas metas de ${y}</h2><div class="bar"><i style="width:${list.length ? Math.round(done / list.length * 100) : 0}%"></i></div><div class="sm">${done} de ${list.length} concluída(s)${list.length && done === list.length ? ' 🎉 Todas concluídas!' : ''}</div></div>
-  <div class="card"><form data-form="ygoal"><input name="title" placeholder="➕ Qual é a sua meta?" required><select name="area">${GOAL_AREAS.map(a => `<option>${esc(a)}</option>`).join('')}</select><button>Adicionar meta</button></form></div>
+  <div class="card"><form data-form="ygoal"><input name="title" placeholder="➕ Qual é a sua meta?" required><input name="target" type="number" min="2" placeholder="Quantas vezes? (só se dá pra contar, ex.: 3)"><select name="area">${GOAL_AREAS.map(a => `<option>${esc(a)}</option>`).join('')}</select><button>Adicionar meta</button></form></div>
   <div class="card">${list.filter(g => !g.done).map(row).join('') + list.filter(g => g.done).map(row).join('') || '<p class="sm">Nenhuma meta para este ano ainda.</p>'}</div>
   <p class="sm">⬜ vira ✅ quando você concluir. ➡ leva a meta para o próximo ano. ✏️ muda o texto.</p>`;
 }
+/* ===== Quadro dos sonhos (as fotos ficam só neste aparelho, no IndexedDB; não vão pro GitHub nem pro backup) ===== */
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('minhaVidaFotos', 1); r.onupgradeneeded = () => r.result.createObjectStore('dreams', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbDo = (mode, fn) => idb().then(db => new Promise((res, rej) => { const tx = db.transaction('dreams', mode), rq = fn(tx.objectStore('dreams')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); }));
+function shrink(file, max = 1100) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/jpeg', 0.82); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+    img.src = url;
+  });
+}
+let dreamUrls = [];
+function loadDreams() {
+  const box = $('#dreamGrid'); if (!box) return;
+  idbDo('readonly', st => st.getAll()).then(list => {
+    dreamUrls.forEach(u => URL.revokeObjectURL(u)); dreamUrls = [];
+    list.sort((a, b) => b.ts - a.ts);
+    if (!list.length) { box.innerHTML = '<p class="sm">Nenhuma foto ainda. Toque em "Adicionar fotos" e comece o seu quadro. ✨</p>'; return; }
+    box.innerHTML = '<div class="dgrid">' + list.map(d => { const u = URL.createObjectURL(d.blob); dreamUrls.push(u); return `<figure data-dream="${d.id}"><img src="${u}" alt="${esc(d.caption || 'sonho')}">${d.caption ? `<figcaption>${esc(d.caption)}</figcaption>` : ''}</figure>`; }).join('') + '</div>';
+  }).catch(() => { box.innerHTML = '<p class="bad">Não consegui abrir o quadro neste navegador.</p>'; });
+}
+function pageSonhos() {
+  setTimeout(loadDreams, 0);
+  return `<div class="card"><h2>🖼️ Quadro dos sonhos</h2><p class="sm">Cole aqui as fotos do que você quer viver e conquistar. Elas ficam só neste celular.</p>
+    <input id="dreamCap" placeholder="Legenda das próximas fotos (opcional)">
+    <button data-act="dreamAdd">📷 Adicionar fotos</button>
+    <input type="file" id="fileDream" accept="image/*" multiple hidden></div>
+  <div id="dreamGrid"><p class="sm">Carregando…</p></div>
+  <p class="sm">Toque numa foto para ver grande, mudar a legenda ou apagar. As fotos não entram no backup do app: guarde as originais na galeria.</p>`;
+}
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'fileDream') return;
+  const files = [...e.target.files], cap = ($('#dreamCap') || {}).value || ''; e.target.value = '';
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  let ok = 0;
+  for (const f of files) { try { const b = await shrink(f); await idbDo('readwrite', st => st.put({ id: 'd' + Date.now() + Math.random().toString(36).slice(2, 6), blob: b, caption: cap, date: today(), ts: Date.now() })); ok++; } catch (x) { } }
+  if (ok < files.length) alert(ok ? 'Algumas fotos não puderam ser adicionadas.' : 'Não consegui adicionar essa foto. Tente outra.');
+  loadDreams();
+});
+document.addEventListener('click', e => {
+  const fig = e.target.closest && e.target.closest('[data-dream]'); if (!fig) return;
+  const id = fig.dataset.dream;
+  idbDo('readonly', st => st.get(id)).then(d => {
+    if (!d) return;
+    const url = URL.createObjectURL(d.blob), ov = document.createElement('div'); ov.className = 'dview';
+    ov.innerHTML = `<img src="${url}" alt=""><div class="dcap">${esc(d.caption || '')}</div><div class="dbtns"><button class="alt" data-x="cap">✏️ Legenda</button><button class="alt" data-x="del">🗑 Apagar</button><button data-x="close">Fechar</button></div>`;
+    const close = () => { URL.revokeObjectURL(url); ov.remove(); };
+    ov.onclick = ev => {
+      const x = ev.target.dataset.x; if (!x && ev.target !== ov) return;
+      if (x === 'cap') { const v = prompt('Legenda:', d.caption || ''); if (v === null) return; d.caption = v.trim(); idbDo('readwrite', st => st.put(d)).then(() => { close(); loadDreams(); }); }
+      else if (x === 'del') { if (confirm('Apagar esta foto do quadro?')) idbDo('readwrite', st => st.delete(id)).then(() => { close(); loadDreams(); }); }
+      else close();
+    };
+    document.body.appendChild(ov);
+  });
+});
 function pageMais() {
-  return `<div class="menu"><a href="#metas"><b>🎯</b>Metas do ano</a><a href="#planner"><b>📅</b>Planner da semana</a><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
+  return `<div class="menu"><a href="#metas"><b>🎯</b>Metas do ano</a><a href="#sonhos"><b>🖼️</b>Quadro dos sonhos</a><a href="#planner"><b>📅</b>Planner da semana</a><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
 }
 function pageConfig() {
   let h = `<div class="card"><h2>Meus cartões</h2>${S.cards.map(c => `<div class="row"><span>${esc(c.name)} <span class="sm">fecha ${c.close} · vence ${c.due}</span></span><button class="del" data-act="delC" data-id="${c.id}">✕</button></div>`).join('')}
@@ -557,13 +614,13 @@ function pageConfig() {
 }
 
 /* ===== Roteador ===== */
-const PAGES = { metas: pageMetas, planner: pagePlanner, livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
+const PAGES = { sonhos: pageSonhos, metas: pageMetas, planner: pagePlanner, livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
 function render() {
   const raw = (location.hash || '#home').slice(1), parts = raw.split('/'), p = parts[0]; ui.arg = decodeURIComponent(parts.slice(1).join('/')); ui.page = PAGES[p] ? p : 'home';
   if (ui.page !== 'diario') ui.dday = null;
   $('#title').textContent = TITLES[ui.page];
   $('#app').innerHTML = PAGES[ui.page]();
-  const sub = { metas: 'mais', planner: 'mais', livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
+  const sub = { sonhos: 'mais', metas: 'mais', planner: 'mais', livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
   $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
   $('#eye').textContent = S.hide ? '🙈' : '👁'; $('#eye').title = S.hide ? 'Mostrar valores' : 'Ocultar valores';
   $('#lockbtn').style.display = lockOn() ? '' : 'none';
@@ -586,7 +643,7 @@ const FORMS = {
   food: f => S.customFoods.push({ name: f.name, kcal: +f.kcal }),
   profile: f => { S.profile = Object.assign(S.profile, { sex: f.sex, birth: f.birth, height: +f.height, goalKg: num(f.goalKg), goalDate: f.goalDate }); },
   weight: f => { S.weights.push({ id: uid(), date: f.date || today(), kg: num(f.kg), fat: num(f.fat) || '', note: f.note }); S.weights.sort((a, b) => a.date.localeCompare(b.date)); },
-  ygoal: f => S.goals.push({ id: uid(), title: f.title, area: f.area, year: goalYear(), done: false, doneDate: '' }),
+  ygoal: f => S.goals.push({ id: uid(), title: f.title, area: f.area, year: goalYear(), done: false, doneDate: '', target: +f.target > 1 ? +f.target : 0, count: 0 }),
   task: f => {
     S.tasks.push({ id: uid(), title: f.title, week: weekOf(), done: false });
   },
@@ -618,6 +675,8 @@ const ACTS = {
   delTask: id => del('tasks', id),
   gyPrev: () => { ui.gy = String(+goalYear() - 1); }, gyNext: () => { ui.gy = String(+goalYear() + 1); }, gyNow: () => { ui.gy = null; },
   ygtg: id => { const g = S.goals.find(x => x.id === id); g.done = !g.done; g.doneDate = g.done ? today() : ''; },
+  ygplus: id => { const g = S.goals.find(x => x.id === id); g.count = (g.count || 0) + 1; if (g.count >= g.target && !g.done) { g.done = true; g.doneDate = today(); } },
+  ygminus: id => { const g = S.goals.find(x => x.id === id); g.count = Math.max(0, (g.count || 0) - 1); if (g.count < g.target && g.done) { g.done = false; g.doneDate = ''; } },
   ygnext: id => { const g = S.goals.find(x => x.id === id); g.year = String(+g.year + 1); },
   ygedit: id => { const g = S.goals.find(x => x.id === id), v = prompt('Editar meta:', g.title); if (v === null || !v.trim()) return true; g.title = v.trim(); },
   delGoal: id => del('goals', id),
@@ -693,7 +752,8 @@ function autoImport() {
   const get = f => fetch(f + '?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
   S.imported = S.imported || [];
   let changed = false;
-  Promise.all([get('avaliacoes.json'), get('pesquisas.json'), get('faturas.json'), get('fixos.json')]).then(([av, pq, ft, fx]) => {
+  Promise.all([get('avaliacoes.json'), get('pesquisas.json'), get('faturas.json'), get('fixos.json'), get('metas.json')]).then(([av, pq, ft, fx, mt]) => {
+    if (mt) (mt.goals || []).forEach(g => { const id = 'meta-' + g.id; if (S.imported.includes(id)) return; S.imported.push(id); S.goals.push({ id: g.id, title: g.title, area: g.area, year: g.year, done: false, doneDate: '', target: g.target || 0, count: 0 }); changed = true; });
     if (fx) {
       (fx.fixed || []).forEach(f => { const id = 'fixo-' + f.id; if (S.imported.includes(id)) return; S.imported.push(id); S.fixed.push(f); changed = true; });
       (fx.updates || []).forEach((u, i) => { const id = 'fixo-upd-' + (u.n || i); if (S.imported.includes(id)) return; S.imported.push(id); if (u.del) S.fixed = S.fixed.filter(y => y.id !== u.id); else { const x = S.fixed.find(y => y.id === u.id); if (x) Object.assign(x, u.set); } changed = true; });

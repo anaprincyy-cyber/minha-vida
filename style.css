@@ -55,3 +55,12 @@ header{display:flex;justify-content:space-between;align-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:4px;background:#fff4f9;border:1px solid var(--pm);border-radius:20px;padding:6px 10px;font-size:13px;color:var(--t);font-weight:700}
 .chip input{width:auto;margin:0;padding:0}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.dgrid figure{margin:0;background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:0 1px 4px #7b2cbf33;cursor:pointer}
+.dgrid img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover}
+.dgrid figcaption{padding:6px 8px;font-size:13px;font-weight:700;color:var(--t)}
+.dview{position:fixed;inset:0;background:#000d;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px}
+.dview img{max-width:100%;max-height:68vh;border-radius:12px;object-fit:contain}
+.dview .dcap{color:#fff;font-weight:700;text-align:center}
+.dview .dbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.dview .dbtns button{width:auto;padding:10px 16px}
